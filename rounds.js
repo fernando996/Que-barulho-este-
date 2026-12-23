@@ -313,13 +313,13 @@ window.EVERYDAY_ROUNDS = [
     category: 'Casa & Rotina',
     difficulty: 'Média',
     hints: [
-      'Acontece por gestos curtos e secos, normalmente na cozinha ou no quarto.',
-      'Mistura a pressão sobre plástico rígido com o rasgão fino de uma película metálica.',
-      'Costuma preceder um copo de água para aliviar uma dor de cabeça.'
+      'É um chocalhar rápido e seco de dezenas de peças pequenas e leves.',
+      'Ressoa dentro de um recipiente pequeno de plástico rígido.',
+      'Costuma ouvir-se na cozinha ou na mesa de cabeceira antes de um copo de água.'
     ],
-    answer: 'Tirar um comprimido de um blister',
+    answer: 'Abanar um frasco de comprimidos',
     explanation:
-      'A embalagem blister protege cada dose individualmente contra a humidade e a luz. Ao empurrar a bolha de plástico, o comprimido rompe a folha fina de alumínio com um estalo crocante e metálico inconfundível.'
+      'As cápsulas e comprimidos secos chocam uns contra os outros e contra as paredes ocas do frasco de plástico, criando um som seco e agudo — muito mais familiar quando se procura a última dose antes de uma dor de cabeça.'
   },
   {
     id: '03',
@@ -454,12 +454,12 @@ window.EVERYDAY_ROUNDS = [
     difficulty: 'Média',
     hints: [
       'São batidas rápidas, secas e bem cadenciadas.',
-      'Cada golpe divide algo duro e estaladiço antes de bater numa base firme.',
+      'Cada golpe divide algo fresco antes de bater numa base firme.',
       'Ouve-se muitas vezes enquanto se prepara a base de uma sopa ou estufado.'
     ],
-    answer: 'Cortar cenoura numa tábua de madeira',
+    answer: 'Cortar legumes numa tábua de madeira',
     explanation:
-      'A cenoura crua parte-se com um estalo firme antes mesmo de a faca concluir o percurso até à tábua. O toque final produz uma ressonância grave e oca típica da madeira maciça na bancada.'
+      'A lâmina atravessa as fibras estaladiças dos legumes frescos (como alho-francês) antes de terminar na tábua. O toque final produz uma ressonância grave e seca típica da madeira maciça na bancada.'
   },
   {
     id: '13',
@@ -492,16 +492,16 @@ window.EVERYDAY_ROUNDS = [
   {
     id: '15',
     file: '15.mp3',
-    category: 'Casa de Banho',
+    category: 'Trabalho & Estudo',
     difficulty: 'Difícil',
     hints: [
-      'É um estalido metálico muito rápido, seco e agudo.',
-      'Ouve-se em intervalos irregulares — geralmente dez vezes numa sessão.',
-      'Faz parte da higiene pessoal e usa uma alavanca pequena e curva.'
+      'É um golpe mecânico curto e firme, com um leve estalo de mola.',
+      'Ouve-se sempre em cima de folhas soltas numa secretária.',
+      'Usa-se para prender várias páginas de papel num só canto.'
     ],
-    answer: 'Corta-unhas',
+    answer: 'Agrafador no papel',
     explanation:
-      'A alavanca multiplica a força dos dedos para fechar duas lâminas curvas e bem alinhadas. A lâmina superior atravessa a queratina com tensão e ressalta ligeiramente na inferior, emitindo um "tlic" agudo e metálico.'
+      'Ao pressionar o braço do agrafador, uma pequena mola solta-se com força e bate contra o topo das folhas e a base metálica. É um clássico dos escritórios — e também um dos sons mais célebres dos concursos de rádio.'
   },
   {
     id: '16',

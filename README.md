@@ -1,8 +1,8 @@
 # O Barulho é Este? — Sons do Dia a Dia & Especial Natal
 
-Jogo local em HTML/CSS/JS **100% offline** (sem dependências externas de rede, sem CDNs e sem fontes externas) com **duas edições completas** (40 sons sintetizados em MP3):
+Jogo local em HTML/CSS/JS **100% offline** (sem dependências externas de rede, sem CDNs e sem fontes externas) com **duas edições completas** (40 gravações reais em domínio público — CC0 / Public Domain):
 
-1. **Sons do Dia a Dia** (`./audio-dia-a-dia/01.mp3` a `20.mp3`) — inclui ligar um isqueiro, tirar um comprimido de um blister, fazer um café expresso, abrir uma lata, teclado, micro-ondas, despertador e muito mais.
+1. **Sons do Dia a Dia** (`./audio-dia-a-dia/01.mp3` a `20.mp3`) — inclui ligar um isqueiro, abanar um frasco de comprimidos, fazer um café expresso, agrafador, teclado, micro-ondas, despertador e muito mais.
 2. **Especial Natal** (`./audio/01.mp3` a `20.mp3`) — guizos de trenó, lareira a crepitar, sinos da Missa do Galo, Noite Feliz e outros sons natalícios.
 
 ## Jogar online (GitHub Pages)
@@ -15,7 +15,7 @@ Jogo local em HTML/CSS/JS **100% offline** (sem dependências externas de rede, 
 
 - **Opção rápida (um só ficheiro):** descarregue [`jogo.html`](jogo.html) e abra-o diretamente no navegador — os 40 sons (das duas edições) já estão embutidos.
 - **Opção modular:** abra [`index.html`](index.html) na pasta do projeto (lê os ficheiros de `./audio-dia-a-dia/` e `./audio/`, ou sirva com `python3 -m http.server 8000`).
-- **Substituir ou regenerar sons:** pode substituir qualquer MP3 nas pastas de áudio (se faltar algum, o jogo faz fallback gracioso com as 3 dicas progressivas e permite carregar MP3s manualmente), ou regenerar com [`generate_audio.py`](generate_audio.py) (ex.: `python3 generate_audio.py --edition dia-a-dia`, requer `numpy` e `ffmpeg`).
+- **Fontes dos áudios e créditos:** os 40 ficheiros atuais são gravações reais em domínio público (CC0 / Public Domain) da Wikimedia Commons e do Internet Archive — veja [`AUDIO_CREDITS.md`](AUDIO_CREDITS.md). Pode atualizá-los com [`fetch_public_domain_audio.py`](fetch_public_domain_audio.py) ou gerar alternativas sintéticas offline com [`generate_audio.py`](generate_audio.py).
   - Listas completas: [`audio-dia-a-dia/README.txt`](audio-dia-a-dia/README.txt) e [`audio/README.txt`](audio/README.txt).
 
 ## Fluxo de cada ronda (2 passos)
