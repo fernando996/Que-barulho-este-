@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>O Barulho é Este? — Especial Natal</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23d8a33f'/%3E%3Cpath d='M16 5v22M7 11l18 10M25 11 7 21' stroke='%230d1d16' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+  <meta name="description" content="Jogo local offline de adivinhação de sons natalícios com 20 rondas, 3 dicas progressivas, temporizador, ecrã inteiro e controlos por teclado.">
+  <!-- BUILD:CSS -->
+  <link rel="stylesheet" href="styles.css">
+  <!-- /BUILD:CSS -->
+</head>
+<body>
+  <a href="#main-content" class="skip-link visually-hidden">Saltar para o conteúdo principal</a>
+  <canvas id="snow-canvas" aria-hidden="true"></canvas>
+
+  <header class="topbar">
+    <button type="button" id="btn-home" class="brand-btn" aria-label="O Barulho é Este? — Voltar ao início">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3v18"></path>
+          <path d="m4.5 9 15 6"></path>
+          <path d="m19.5 9-15 6"></path>
+          <path d="m8 4 4 3 4-3"></path>
+          <path d="m8 20 4-3 4 3"></path>
+        </svg>
+      </span>
+      <span class="brand-text">
+        <span class="brand-title">O Barulho é Este?</span>
+        <span class="brand-sub">Especial Natal</span>
+      </span>
+    </button>
+
+    <button type="button" id="btn-topbar-progress" class="topbar-progress" hidden aria-label="Abrir seletor de ronda">
+      <span class="topbar-progress-label">
+        <span id="topbar-round-text">Ronda 01 / 20</span>
+        <span id="topbar-step-text">Passo 1</span>
+      </span>
+      <span class="progress-track" aria-hidden="true">
+        <span id="topbar-progress-fill" class="progress-fill"></span>
+      </span>
+    </button>
+
+    <div class="topbar-actions" role="toolbar" aria-label="Controlos rápidos">
+      <button type="button" id="btn-audio-status" class="icon-btn audio-pill" aria-label="Estado dos áudios">
+        <span id="topbar-audio-dot" class="status-dot" data-state="missing" aria-hidden="true"></span>
+        <span id="topbar-audio-text">A verificar...</span>
+      </button>
+
+      <button type="button" id="btn-snow-toggle" class="icon-btn" title="Pausar ou retomar neve animada">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 2v20M2 12h20M4.9 4.9l14.2 14.2M19.1 4.9 4.9 19.1"></path>
+        </svg>
+        <span id="snow-toggle-label" class="btn-text-desktop">Pausar neve</span>
+      </button>
+
+      <button type="button" id="btn-sfx-toggle" class="icon-btn" data-active="true" title="Ligar ou desligar efeitos sonoros de interface">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path>
+          <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+        </svg>
+        <span id="sfx-toggle-label" class="btn-text-desktop">Efeitos: On</span>
+      </button>
+
+      <button type="button" id="btn-shortcuts" class="icon-btn" aria-label="Atalhos de teclado" title="Atalhos de teclado (?)">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="2" y="5" width="20" height="14" rx="2"></rect>
+          <path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M8 13h8"></path>
+        </svg>
+        <span class="btn-text-desktop">Atalhos</span>
+      </button>
+
+      <button type="button" id="btn-fullscreen" class="icon-btn" aria-label="Alternar ecrã inteiro" title="Ecrã inteiro (F)">
+        <svg id="fullscreen-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"></path>
+        </svg>
+        <span id="fullscreen-label" class="btn-text-desktop">Ecrã inteiro</span>
+      </button>
+    </div>
+  </header>
+
+  <main id="main-content">
+    <!-- Vista 1: Ecrã Inicial -->
+    <section id="view-start" class="view" aria-labelledby="start-heading">
+      <div class="hero">
+        <svg class="hero-ornament" width="44" height="24" viewBox="0 0 44 24" fill="none" aria-hidden="true">
+          <path d="M2 12h14M28 12h14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" opacity="0.6"></path>
+          <path d="m22 2 2.2 7.2L31 12l-6.8 2.8L22 22l-2.2-7.2L13 12l6.8-2.8L22 2Z" fill="currentColor"></path>
+        </svg>
+        <h1 id="start-heading" tabindex="-1">O Barulho é Este?</h1>
+        <p class="hero-subtitle">Especial Natal · 20 Sons Misteriosos</p>
+        <p class="hero-desc">
+          Reúna a família junto à lareira, ouça cada som misterioso, desvende até 3 dicas progressivas antes de o temporizador terminar e revele a resposta e a sua história.
+        </p>
+      </div>
+
+      <div class="audio-summary-card" aria-labelledby="audio-summary-heading">
+        <div class="audio-summary-info">
+          <div class="audio-summary-title-row">
+            <span id="start-audio-dot" class="status-dot" data-state="missing" aria-hidden="true"></span>
+            <h2 id="audio-summary-heading" class="audio-summary-title">Estado dos ficheiros de áudio</h2>
+          </div>
+          <p id="start-audio-meta" class="audio-summary-meta">A sondar a pasta ./audio/ (01.mp3 a 20.mp3)...</p>
+          <div class="audio-meter" aria-hidden="true">
+            <div id="start-audio-meter-fill" class="audio-meter-fill" data-state="missing"></div>
+          </div>
+        </div>
+        <div class="audio-summary-actions">
+          <button type="button" id="btn-open-audio-details" class="btn btn-sm">Ver os 20 ficheiros</button>
+          <button type="button" id="btn-upload-mp3s-start" class="btn btn-sm">Carregar MP3s localmente</button>
+        </div>
+      </div>
+
+      <div class="setup-panel" aria-label="Configuração do jogo">
+        <fieldset class="option-group">
+          <legend>Temporizador por ronda</legend>
+          <div class="segmented">
+            <input type="radio" name="timer-seconds" id="timer-20" value="20">
+            <label for="timer-20">20s</label>
+            <input type="radio" name="timer-seconds" id="timer-30" value="30" checked>
+            <label for="timer-30">30s</label>
+            <input type="radio" name="timer-seconds" id="timer-45" value="45">
+            <label for="timer-45">45s</label>
+            <input type="radio" name="timer-seconds" id="timer-60" value="60">
+            <label for="timer-60">60s</label>
+            <input type="radio" name="timer-seconds" id="timer-0" value="0">
+            <label for="timer-0">Sem limite</label>
+          </div>
+        </fieldset>
+
+        <fieldset class="option-group">
+          <legend>Ordem das rondas</legend>
+          <div class="segmented">
+            <input type="radio" name="round-order" id="order-seq" value="sequential" checked>
+            <label for="order-seq">Sequencial (01–20)</label>
+            <input type="radio" name="round-order" id="order-shuffle" value="shuffle">
+            <label for="order-shuffle">Baralhada</label>
+          </div>
+        </fieldset>
+
+        <fieldset class="option-group">
+          <legend>Revelação das dicas</legend>
+          <div class="segmented">
+            <input type="radio" name="hint-mode" id="hints-manual" value="manual" checked>
+            <label for="hints-manual">Manual</label>
+            <input type="radio" name="hint-mode" id="hints-auto" value="auto">
+            <label for="hints-auto">Com o temporizador</label>
+          </div>
+        </fieldset>
+      </div>
+
+      <div class="start-actions">
+        <button type="button" id="btn-start-game" class="btn btn-primary btn-lg">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M8 5v14l11-7z"></path>
+          </svg>
+          Começar o Jogo
+        </button>
+        <button type="button" id="btn-pick-round" class="btn btn-lg">Escolher Ronda</button>
+      </div>
+
+      <div class="start-tips">
+        <div>
+          <strong>Passo 1 · Ouvir e Adivinhar</strong>
+          Reproduza o som, controle o temporizador e liberte até 3 dicas progressivas.
+        </div>
+        <div>
+          <strong>Passo 2 · Revelar e Explicar</strong>
+          Mostre a resposta com uma curiosidade natalícia e volte a ouvir o som se quiser.
+        </div>
+        <div>
+          <strong>100% Local e Portátil</strong>
+          Funciona sem internet. Se faltar algum MP3 em <code>./audio/</code>, o jogo continua sem erros.
+        </div>
+      </div>
+    </section>
+
+    <!-- Vista 2: Ronda em Jogo (Passo 1 e Passo 2) -->
+    <section id="view-game" class="view" hidden aria-labelledby="round-title">
+      <div class="round-header">
+        <div class="round-heading-wrap">
+          <div class="round-kicker-row">
+            <span id="step-indicator" class="step-indicator" data-step="1">Passo 1 · Ouvir e Adivinhar</span>
+            <span id="round-category" class="meta-tag">Categoria</span>
+            <span class="meta-tag" aria-hidden="true">·</span>
+            <span id="round-difficulty" class="meta-tag">Fácil</span>
+          </div>
+          <h2 id="round-title" class="round-title" tabindex="-1">Ronda 01 de 20</h2>
+        </div>
+
+        <button type="button" id="round-file-status" class="round-file-status" data-state="missing" aria-label="Ver estado dos ficheiros de áudio">
+          <span id="round-file-dot" class="status-dot" data-state="missing" aria-hidden="true"></span>
+          <code id="round-file-name">01.mp3</code>
+          <span id="round-file-state">A verificar</span>
+        </button>
+      </div>
+
+      <!-- Passo 1: Som + Temporizador + 3 Dicas Progressivas -->
+      <div id="step-listen" class="step-panel">
+        <div class="stage-grid">
+          <div class="card player-card" aria-label="Leitor de áudio da ronda">
+            <div class="player-top-row">
+              <button type="button" id="btn-play-pause" class="play-btn" aria-label="Reproduzir som (Espaço)">
+                <svg id="play-pause-icon" width="32" height="32" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M8 5v14l11-7z"></path>
+                </svg>
+              </button>
+
+              <div class="player-viz-wrap">
+                <div class="player-label-row">
+                  <span id="player-state-text" class="player-state-text">Pronto para reproduzir</span>
+                  <span id="player-time" class="player-time">00:00 / 00:00</span>
+                </div>
+                <div id="visualizer" class="visualizer" data-playing="false" aria-hidden="true"></div>
+              </div>
+            </div>
+
+            <div id="audio-missing-panel" class="audio-missing-panel" hidden>
+              <div class="audio-missing-head">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"></path>
+                  <path d="M12 9v4"></path>
+                  <path d="M12 17h.01"></path>
+                </svg>
+                <div>
+                  <p class="audio-missing-title">Áudio não encontrado: <code id="missing-file-path">./audio/01.mp3</code></p>
+                  <p class="audio-missing-text">Pode continuar a jogar usando as 3 dicas progressivas, tentar recarregar ou escolher um ficheiro MP3 manualmente.</p>
+                </div>
+              </div>
+              <div class="audio-missing-actions">
+                <button type="button" id="btn-retry-current-audio" class="btn btn-sm">Tentar recarregar</button>
+                <button type="button" id="btn-upload-single-audio" class="btn btn-sm btn-primary">Carregar ficheiro MP3…</button>
+              </div>
+            </div>
+
+            <div class="player-controls-row">
+              <div class="seek-row">
+                <label for="audio-seek" class="visually-hidden">Posição do áudio</label>
+                <input type="range" id="audio-seek" min="0" max="100" step="0.1" value="0">
+              </div>
+
+              <div class="player-subcontrols">
+                <div class="player-sub-left">
+                  <button type="button" id="btn-replay" class="btn btn-sm">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+                      <path d="M3 3v5h5"></path>
+                    </svg>
+                    Recomeçar <kbd>R</kbd>
+                  </button>
+                  <button type="button" id="btn-mute" class="btn btn-sm" aria-label="Silenciar som (M)">
+                    <svg id="mute-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                      <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                      <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+                    </svg>
+                    <span id="mute-label">Som</span>
+                  </button>
+                </div>
+
+                <div class="volume-wrap">
+                  <label for="audio-volume" class="visually-hidden">Volume</label>
+                  <input type="range" id="audio-volume" min="0" max="1" step="0.02" value="0.9">
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div id="timer-card" class="card timer-card" aria-label="Temporizador da ronda">
+            <div class="timer-ring-wrap">
+              <svg class="timer-svg" viewBox="0 0 120 120" aria-hidden="true">
+                <circle class="timer-track" cx="60" cy="60" r="52"></circle>
+                <circle id="timer-progress-circle" class="timer-progress" cx="60" cy="60" r="52"></circle>
+              </svg>
+              <div class="timer-readout">
+                <span id="timer-value" class="timer-value">00:30</span>
+                <span id="timer-caption" class="timer-caption">Temporizador</span>
+              </div>
+            </div>
+
+            <div class="timer-actions">
+              <button type="button" id="btn-timer-toggle" class="btn btn-sm btn-primary">Iniciar <kbd>T</kbd></button>
+              <button type="button" id="btn-timer-reset" class="btn btn-sm" aria-label="Reiniciar temporizador (0)">Reiniciar</button>
+              <button type="button" id="btn-timer-plus10" class="btn btn-sm" aria-label="Adicionar 10 segundos">+10s</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="hints-section" aria-labelledby="hints-heading">
+          <div class="hints-header">
+            <div class="hints-title-wrap">
+              <h3 id="hints-heading">3 Dicas Progressivas</h3>
+              <span id="hints-counter" class="hints-counter">0 de 3 reveladas</span>
+            </div>
+            <button type="button" id="btn-next-hint" class="btn btn-sm">Revelar próxima dica <kbd>D</kbd></button>
+          </div>
+
+          <ol id="hints-grid" class="hints-grid">
+            <li class="hint-card" data-hint-index="0" data-revealed="false">
+              <button type="button" class="hint-trigger" data-hint-btn="0">
+                <span class="hint-head">
+                  <span class="hint-number">Dica 1 · Subtil</span>
+                  <kbd>1</kbd>
+                </span>
+                <span class="hint-lock-text">Clique para revelar a primeira pista</span>
+              </button>
+              <div class="hint-body" hidden>
+                <span class="hint-number">Dica 1 · Subtil</span>
+                <p class="hint-text" data-hint-text="0"></p>
+              </div>
+            </li>
+
+            <li class="hint-card" data-hint-index="1" data-revealed="false">
+              <button type="button" class="hint-trigger" data-hint-btn="1">
+                <span class="hint-head">
+                  <span class="hint-number">Dica 2 · Contextual</span>
+                  <kbd>2</kbd>
+                </span>
+                <span class="hint-lock-text">Clique para revelar a segunda pista</span>
+              </button>
+              <div class="hint-body" hidden>
+                <span class="hint-number">Dica 2 · Contextual</span>
+                <p class="hint-text" data-hint-text="1"></p>
+              </div>
+            </li>
+
+            <li class="hint-card" data-hint-index="2" data-revealed="false">
+              <button type="button" class="hint-trigger" data-hint-btn="2">
+                <span class="hint-head">
+                  <span class="hint-number">Dica 3 · Quase óbvia</span>
+                  <kbd>3</kbd>
+                </span>
+                <span class="hint-lock-text">Clique para revelar a última pista</span>
+              </button>
+              <div class="hint-body" hidden>
+                <span class="hint-number">Dica 3 · Quase óbvia</span>
+                <p class="hint-text" data-hint-text="2"></p>
+              </div>
+            </li>
+          </ol>
+        </div>
+
+        <div class="round-footer-bar">
+          <div class="round-nav-group">
+            <button type="button" id="btn-prev-round" class="btn">← Anterior</button>
+            <button type="button" id="btn-skip-round" class="btn">Saltar →</button>
+          </div>
+          <button type="button" id="btn-reveal" class="btn btn-cranberry btn-lg">
+            Revelar Resposta <kbd>Enter</kbd>
+          </button>
+        </div>
+      </div>
+
+      <!-- Passo 2: Resposta e Explicação -->
+      <div id="step-reveal" class="step-panel" hidden>
+        <div class="reveal-card">
+          <span id="reveal-badge" class="reveal-badge">Resposta · Ronda 01</span>
+          <h3 id="reveal-answer" class="reveal-answer" tabindex="-1">Guizos de trenó</h3>
+          <p id="reveal-explanation" class="reveal-explanation"></p>
+
+          <div class="reveal-replay-bar">
+            <button type="button" id="btn-reveal-play" class="btn btn-sm btn-primary">Reouvir o som</button>
+            <button type="button" id="btn-reveal-replay" class="btn btn-sm">Do início</button>
+            <span id="reveal-audio-note" class="meta-tag" hidden>Ficheiro MP3 em falta para esta ronda</span>
+          </div>
+
+          <div class="reveal-outcome-row" aria-label="Registo opcional do grupo">
+            <span class="outcome-label">Registo opcional:</span>
+            <button type="button" id="btn-mark-hit" class="btn btn-sm btn-outcome-hit" aria-pressed="false">Alguém acertou</button>
+            <button type="button" id="btn-mark-miss" class="btn btn-sm btn-outcome-miss" aria-pressed="false">Ninguém acertou</button>
+          </div>
+
+          <div class="reveal-hints-recap">
+            <h4>Resumo das 3 dicas desta ronda</h4>
+            <ol id="reveal-hints-list" class="reveal-hints-list"></ol>
+          </div>
+        </div>
+
+        <div class="round-footer-bar">
+          <button type="button" id="btn-back-to-hints" class="btn">← Voltar às dicas <kbd>B</kbd></button>
+          <button type="button" id="btn-next-round" class="btn btn-primary btn-lg">Próxima Ronda →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Vista 3: Resumo Final -->
+    <section id="view-summary" class="view" hidden aria-labelledby="summary-heading">
+      <div class="summary-hero">
+        <span class="reveal-badge">Feliz Natal</span>
+        <h2 id="summary-heading" tabindex="-1">Fim do Jogo!</h2>
+        <p class="hero-desc">Percorreu todas as 20 rondas sonoras deste Especial de Natal. Clique em qualquer ronda abaixo para rever a explicação ou voltar a ouvir o som.</p>
+        <div class="summary-stats">
+          <div class="stat-box">
+            <span id="summary-revealed-count" class="stat-num">0 / 20</span>
+            <span class="stat-label">Rondas reveladas</span>
+          </div>
+          <div class="stat-box">
+            <span id="summary-hits-count" class="stat-num">0</span>
+            <span class="stat-label">Acertos registados</span>
+          </div>
+          <div class="stat-box">
+            <span id="summary-audio-count" class="stat-num">0 / 20</span>
+            <span class="stat-label">Áudios disponíveis</span>
+          </div>
+        </div>
+      </div>
+
+      <ul id="summary-list" class="summary-list"></ul>
+
+      <div class="start-actions">
+        <button type="button" id="btn-play-again" class="btn btn-primary btn-lg">Jogar Novamente</button>
+        <button type="button" id="btn-summary-home" class="btn btn-lg">Voltar ao Início</button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer" aria-label="Atalhos rápidos">
+    <span class="footer-shortcut"><kbd>Espaço</kbd> / <kbd>P</kbd> Som</span>
+    <span class="footer-shortcut"><kbd>D</kbd> Dica</span>
+    <span class="footer-shortcut"><kbd>T</kbd> Tempo</span>
+    <span class="footer-shortcut"><kbd>Enter</kbd> Revelar / Avançar</span>
+    <span class="footer-shortcut"><kbd>F</kbd> Ecrã inteiro</span>
+    <span class="footer-shortcut"><kbd>?</kbd> Todos os atalhos</span>
+  </footer>
+
+  <!-- Inputs ocultos para carregamento manual de ficheiros locais -->
+  <input type="file" id="input-mp3-bulk" accept="audio/*,.mp3" multiple hidden aria-label="Carregar múltiplos ficheiros MP3">
+  <input type="file" id="input-mp3-single" accept="audio/*,.mp3" hidden aria-label="Carregar ficheiro MP3 para a ronda atual">
+
+  <!-- Elemento de áudio único e seguro para file:// -->
+  <audio id="quiz-audio" preload="auto"></audio>
+
+  <!-- Região live centralizada -->
+  <div id="live-announcer" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- Modal: Estado dos 20 ficheiros de áudio -->
+  <dialog id="dialog-audio" closedby="any" aria-labelledby="dialog-audio-title">
+    <div class="dialog-header">
+      <div>
+        <h1 id="dialog-audio-title">Estado dos Áudios (01.mp3 a 20.mp3)</h1>
+        <p class="dialog-subtitle">O jogo funciona em fallback gracioso mesmo se faltar algum ficheiro na pasta <code>./audio/</code>.</p>
+      </div>
+      <form method="dialog">
+        <button type="submit" class="icon-btn" aria-label="Fechar janela de áudios">✕</button>
+      </form>
+    </div>
+
+    <div class="dialog-body">
+      <div class="dialog-toolbar">
+        <div id="audio-dialog-counts" class="audio-counts"></div>
+        <div class="audio-summary-actions">
+          <button type="button" id="btn-rescan-audio" class="btn btn-sm">Reverificar ./audio/</button>
+          <button type="button" id="btn-upload-mp3s-dialog" class="btn btn-sm btn-primary">Carregar ficheiros MP3…</button>
+        </div>
+      </div>
+
+      <ul id="audio-status-list" class="audio-status-list"></ul>
+
+      <p class="audio-help-note">
+        Dica: ao carregar vários ficheiros manualmente, os nomes são associados automaticamente por número (ex.: <code>01.mp3</code>, <code>1.mp3</code> ou <code>som_05.mp3</code>). Também pode executar <code>python3 build.py</code> para gerar um único <code>jogo.html</code> com os sons embutidos.
+      </p>
+    </div>
+
+    <div class="dialog-footer">
+      <span class="meta-tag">Os ficheiros carregados manualmente duram apenas nesta sessão.</span>
+      <form method="dialog">
+        <button type="submit" class="btn btn-primary" autofocus>Concluir</button>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- Modal: Atalhos de Teclado -->
+  <dialog id="dialog-shortcuts" closedby="any" aria-labelledby="dialog-shortcuts-title">
+    <div class="dialog-header">
+      <div>
+        <h1 id="dialog-shortcuts-title">Atalhos de Teclado</h1>
+        <p class="dialog-subtitle">Controle toda a festa sem tocar no rato.</p>
+      </div>
+      <form method="dialog">
+        <button type="submit" class="icon-btn" aria-label="Fechar janela de atalhos">✕</button>
+      </form>
+    </div>
+
+    <div class="dialog-body">
+      <table class="shortcuts-table">
+        <caption>Teclas disponíveis fora de janelas modais e campos de texto</caption>
+        <thead>
+          <tr>
+            <th scope="col">Tecla</th>
+            <th scope="col">Ação</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><kbd>Espaço</kbd> / <kbd>P</kbd></td><td>Reproduzir ou pausar o som da ronda atual</td></tr>
+          <tr><td><kbd>R</kbd></td><td>Recomeçar o som do início</td></tr>
+          <tr><td><kbd>M</kbd></td><td>Silenciar ou repor o som</td></tr>
+          <tr><td><kbd>D</kbd></td><td>Revelar a próxima dica progressiva</td></tr>
+          <tr><td><kbd>1</kbd> · <kbd>2</kbd> · <kbd>3</kbd></td><td>Revelar diretamente a dica 1, 2 ou 3</td></tr>
+          <tr><td><kbd>T</kbd></td><td>Iniciar ou pausar o temporizador</td></tr>
+          <tr><td><kbd>0</kbd></td><td>Reiniciar o temporizador</td></tr>
+          <tr><td><kbd>Enter</kbd> / <kbd>V</kbd></td><td>No Passo 1: revelar resposta · No Passo 2: próxima ronda</td></tr>
+          <tr><td><kbd>B</kbd></td><td>No Passo 2: voltar às dicas (Passo 1)</td></tr>
+          <tr><td><kbd>←</kbd> / <kbd>→</kbd></td><td>Ir para a ronda anterior ou seguinte</td></tr>
+          <tr><td><kbd>F</kbd></td><td>Entrar ou sair do modo ecrã inteiro</td></tr>
+          <tr><td><kbd>A</kbd></td><td>Abrir estado dos ficheiros de áudio</td></tr>
+          <tr><td><kbd>?</kbd> / <kbd>H</kbd></td><td>Mostrar esta lista de atalhos</td></tr>
+          <tr><td><kbd>Esc</kbd></td><td>Fechar janelas abertas ou sair do ecrã inteiro</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="dialog-footer">
+      <span class="meta-tag">Quando um botão está focado, Enter e Espaço acionam o botão normalmente.</span>
+      <form method="dialog">
+        <button type="submit" class="btn btn-primary" autofocus>Fechar</button>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- Modal: Seletor de Rondas -->
+  <dialog id="dialog-rounds" closedby="any" aria-labelledby="dialog-rounds-title">
+    <div class="dialog-header">
+      <div>
+        <h1 id="dialog-rounds-title">Escolher Ronda</h1>
+        <p class="dialog-subtitle">Salte diretamente para qualquer um dos 20 sons natalícios.</p>
+      </div>
+      <form method="dialog">
+        <button type="submit" class="icon-btn" aria-label="Fechar seletor de rondas">✕</button>
+      </form>
+    </div>
+
+    <div class="dialog-body">
+      <div id="rounds-picker-grid" class="rounds-picker-grid"></div>
+    </div>
+
+    <div class="dialog-footer">
+      <span class="meta-tag">Ponto verde: som pronto · Ponto âmbar: em falta</span>
+      <form method="dialog">
+        <button type="submit" class="btn" autofocus>Fechar</button>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- BUILD:EMBEDDED_AUDIO -->
+  <!-- BUILD:ROUNDS -->
+  <script defer src="rounds.js"></script>
+  <!-- /BUILD:ROUNDS -->
+  <!-- BUILD:APP -->
+  <script defer src="app.js"></script>
+  <!-- /BUILD:APP -->
+</body>
+</html>
