@@ -907,6 +907,632 @@ def sfx_20_glass_ornament(rng: np.random.Generator) -> np.ndarray:
     return apply_reverb(out, decay=0.4, mix=0.24)
 
 
+# =============================================================================
+# 20 Efeitos Sonoros — Edição «Sons do Dia a Dia»
+# =============================================================================
+
+def ev_01_lighter(rng: np.random.Generator) -> np.ndarray:
+    """Ligar um isqueiro — 2 faíscas metálicas, clique, ignição e gás suave."""
+    dur = 5.5
+    out = np.zeros(int(dur * SR), dtype=np.float64)
+
+    def flint_flick(length_s: float) -> np.ndarray:
+        n = int(length_s * SR)
+        t = np.arange(n, dtype=np.float64) / SR
+        scrape = fft_bandpass(noise(n, rng), 2600, 10800) * np.sin(np.pi * t / length_s) ** 0.65
+        # Modulação áspera da rodinha serrilhada
+        teeth = 0.5 + 0.5 * np.sin(2.0 * np.pi * 165.0 * t)
+        spark = np.sin(2.0 * np.pi * 5400.0 * t) * exp_env(n, 0.0004, 0.009) * 0.45
+        metal = np.sin(2.0 * np.pi * 2450.0 * t) * exp_env(n, 0.0004, 0.015) * 0.35
+        return scrape * teeth * 1.15 + spark + metal
+
+    # Tentativa 1 (só faísca)
+    add_at(out, flint_flick(0.065), 0.55, gain=0.88)
+    # Tentativa 2 (faísca + clique da válvula + chama!)
+    add_at(out, flint_flick(0.072), 1.55, gain=1.05)
+    # Pequeno clique plástico do botão de gás
+    c_len = int(0.04 * SR)
+    click = fft_bandpass(noise(c_len, rng), 1100, 4800) * exp_env(c_len, 0.0005, 0.005)
+    click += np.sin(2.0 * np.pi * 1650.0 * (np.arange(c_len) / SR)) * exp_env(c_len, 0.0004, 0.006) * 0.45
+    add_at(out, click, 1.61, gain=0.85)
+
+    # Ignição rápida ("fwoosh!")
+    ig_len = int(0.32 * SR)
+    ig = fft_bandpass(noise(ig_len, rng), 180, 2200) * exp_env(ig_len, 0.009, 0.075)
+    ig_hi = fft_bandpass(noise(ig_len, rng), 2400, 7600) * exp_env(ig_len, 0.003, 0.045)
+    add_at(out, ig * 1.2 + ig_hi * 0.55, 1.62, gain=1.1)
+
+    # Assobio suave do gás aceso até soltar o botão
+    fl_len = int(2.65 * SR)
+    tf = np.arange(fl_len, dtype=np.float64) / SR
+    gas = fft_bandpass(noise(fl_len, rng), 1800, 8200) * 0.16
+    flame = fft_bandpass(noise(fl_len, rng), 90, 540) * (0.7 + 0.3 * np.sin(2 * np.pi * 3.8 * tf)) * 0.22
+    fl_env = np.clip(tf / 0.05, 0.0, 1.0) * np.clip((2.65 - tf) / 0.06, 0.0, 1.0)
+    add_at(out, (gas + flame) * fl_env, 1.66, gain=0.9)
+
+    # Fechar/largar botão (clique curto)
+    add_at(out, click * 0.7, 4.30, gain=0.75)
+
+    # Segundo clique rápido extra para reconhecimento imediato
+    add_at(out, flint_flick(0.06), 4.78, gain=0.55)
+    return apply_reverb(out, decay=0.22, mix=0.12)
+
+
+def ev_02_blister_pill(rng: np.random.Generator) -> np.ndarray:
+    """Tirar um comprimido de um blister — plástico + rasgão metálico de alumínio."""
+    dur = 5.5
+    out = np.zeros(int(dur * SR), dtype=np.float64)
+
+    def pop_one(scale: float) -> np.ndarray:
+        n = int(0.85 * SR)
+        y = np.zeros(n, dtype=np.float64)
+        # 1. Flexão seca da bolha de plástico
+        b_len = int(0.09 * SR)
+        tb = np.arange(b_len, dtype=np.float64) / SR
+        bend = fft_bandpass(noise(b_len, rng), 1200, 4800) * np.sin(np.pi * tb / 0.09)
+        bend += np.sin(2.0 * np.pi * 680.0 * tb) * exp_env(b_len, 0.004, 0.025) * 0.3
+        add_at(y, bend, 0.02, gain=0.52 * scale)
+        # 2. Rasgão crocante da folha de alumínio
+        f_len = int(0.14 * SR)
+        tf = np.arange(f_len, dtype=np.float64) / SR
+        foil = fft_bandpass(noise(f_len, rng), 2800, 11800) * exp_env(f_len, 0.001, 0.024)
+        foil_crisp = fft_bandpass(noise(f_len, rng), 4200, 12800) * (0.4 + 0.6 * np.abs(np.sin(2 * np.pi * 48 * tf)))
+        foil_crisp *= exp_env(f_len, 0.001, 0.032)
+        pop = np.sin(2.0 * np.pi * rng.uniform(920, 1180) * tf) * exp_env(f_len, 0.0005, 0.009)
+        add_at(y, foil * 1.1 + foil_crisp * 0.75 + pop * 0.5, 0.11, gain=1.15 * scale)
+        # 3. Comprimido a bater numa mesa/palma
+        p_len = int(0.055 * SR)
+        tp = np.arange(p_len, dtype=np.float64) / SR
+        pill = (
+            np.sin(2.0 * np.pi * rng.uniform(1950, 2450) * tp) * exp_env(p_len, 0.0004, 0.007)
+            + 0.45 * fft_bandpass(noise(p_len, rng), 1800, 6200) * exp_env(p_len, 0.0004, 0.005)
+        )
+        add_at(y, pill, 0.34, gain=0.55 * scale)
+        add_at(y, pill * 0.45, 0.43, gain=0.45 * scale)
+        return y
+
+    # Ligeiro farfalhar da cartela antes
+    sh = int(0.28 * SR)
+    rustle = fft_bandpass(noise(sh, rng), 2400, 9600) * exp_env(sh, 0.04, 0.11)
+    add_at(out, rustle, 0.15, gain=0.28)
+    add_at(out, pop_one(1.0), 0.55, gain=1.0)
+    add_at(out, pop_one(0.92), 2.15, gain=1.0)
+    add_at(out, pop_one(0.98), 3.65, gain=1.0)
+    return apply_reverb(out, decay=0.2, mix=0.12)
+
+
+def ev_03_espresso_coffee(rng: np.random.Generator) -> np.ndarray:
+    """Fazer um café (máquina expresso) — clique, bomba 50Hz, jato e gotas."""
+    dur = 7.0
+    n = int(dur * SR)
+    t = np.arange(n, dtype=np.float64) / SR
+    out = np.zeros(n, dtype=np.float64)
+
+    # 1. Clique do botão da máquina (0.25s)
+    cl = int(0.055 * SR)
+    click = fft_bandpass(noise(cl, rng), 1000, 4800) * exp_env(cl, 0.0005, 0.007)
+    click += np.sin(2.0 * np.pi * 1250.0 * (np.arange(cl) / SR)) * exp_env(cl, 0.0005, 0.009) * 0.5
+    add_at(out, click, 0.25, gain=0.85)
+
+    # 2. Zumbido característico da bomba eletromagnética (0.45s - 5.15s)
+    pump_env = np.clip((t - 0.45) / 0.14, 0.0, 1.0) * np.clip((5.18 - t) / 0.12, 0.0, 1.0)
+    # A frequência sobe ligeiramente quando ganha pressão
+    f_pump = 50.0 + 3.5 * np.clip((t - 0.45) / 2.0, 0.0, 1.0)
+    phase = 2.0 * np.pi * np.cumsum(f_pump) / SR
+    pump = (
+        0.55 * np.sin(phase)
+        + 0.72 * np.sin(2.0 * phase)
+        + 0.38 * np.sin(3.0 * phase)
+        + 0.24 * np.sin(4.0 * phase)
+        + 0.15 * np.sin(6.0 * phase)
+    ) * pump_env
+    # Vibração mecânica na bancada / chávena
+    rattle = fft_bandpass(noise(n, rng), 160, 720) * pump_env * 0.25
+    out += pump * 0.52 + rattle
+
+    # 3. Fio de café cremoso a cair na chávena (1.25s - 5.2s)
+    pour_env = np.clip((t - 1.25) / 0.45, 0.0, 1.0) * np.clip((5.22 - t) / 0.18, 0.0, 1.0)
+    # Coluna de ar da chávena enche e sobe ligeiramente de frequência
+    fc_cup = 680.0 + 950.0 * np.clip((t - 1.25) / 3.9, 0.0, 1.0)
+    pour = biquad_bandpass_timevar(noise(n, rng), fc_cup, q=3.5) * pour_env * 0.85
+    hiss = fft_bandpass(noise(n, rng), 2400, 7800) * pour_env * 0.22
+    out += pour + hiss
+
+    # 4. Últimas gotas finais na chávena (5.35s - 6.65s)
+    for dt in [5.42, 5.78, 6.18, 6.58]:
+        dl = int(0.08 * SR)
+        td = np.arange(dl, dtype=np.float64) / SR
+        f0 = rng.uniform(950, 1450)
+        drop = np.sin(2.0 * np.pi * (f0 * (1.0 + 1.4 * td / 0.08)) * td) * exp_env(dl, 0.001, 0.015)
+        add_at(out, drop, dt, gain=rng.uniform(0.32, 0.58))
+
+    return apply_reverb(out, decay=0.28, mix=0.16)
+
+
+def ev_04_soda_can(rng: np.random.Generator) -> np.ndarray:
+    """Abrir uma lata de refrigerante — clique, pssst de gás e borbulhar."""
+    dur = 5.5
+    out = np.zeros(int(dur * SR), dtype=np.float64)
+
+    # 1. Alívio inicial da patilha ("tsss!")
+    c1 = int(0.28 * SR)
+    t1 = np.arange(c1, dtype=np.float64) / SR
+    click1 = fft_bandpass(noise(c1, rng), 2400, 10800) * exp_env(c1, 0.0005, 0.012)
+    click1 += np.sin(2.0 * np.pi * 2950.0 * t1) * exp_env(c1, 0.0005, 0.018) * 0.55
+    pss1 = fft_bandpass(noise(c1, rng), 3800, 12500) * exp_env(c1, 0.006, 0.14) * 0.65
+    add_at(out, click1 + pss1, 0.55, gain=1.0)
+
+    # 2. Abertura total do selo ("clac-PSSSSH!")
+    c2 = int(0.65 * SR)
+    t2 = np.arange(c2, dtype=np.float64) / SR
+    tab = (
+        np.sin(2.0 * np.pi * 1850.0 * t2) * exp_env(c2, 0.0005, 0.028) * 0.75
+        + np.sin(2.0 * np.pi * 3420.0 * t2) * exp_env(c2, 0.0005, 0.015) * 0.45
+        + fft_bandpass(noise(c2, rng), 1800, 9200) * exp_env(c2, 0.0005, 0.022)
+    )
+    add_at(out, tab, 1.05, gain=1.15)
+
+    # 3. Efervescência contínua na lata
+    fl = int(3.8 * SR)
+    tf = np.arange(fl, dtype=np.float64) / SR
+    fizz = fft_bandpass(noise(fl, rng), 3600, 12800) * np.exp(-tf / 1.55) * 0.46
+    for _ in range(220):
+        pos = rng.uniform(0.02, 3.6)
+        bl = int(rng.uniform(0.005, 0.015) * SR)
+        tb = np.arange(bl, dtype=np.float64) / SR
+        bub = np.sin(2.0 * np.pi * rng.uniform(1800, 4800) * tb) * exp_env(bl, 0.0005, 0.003)
+        add_at(out, bub, 1.08 + pos, gain=rng.uniform(0.1, 0.3) * math.exp(-pos / 1.9))
+    add_at(out, fizz, 1.08, gain=1.0)
+    return apply_reverb(out, decay=0.22, mix=0.14)
+
+
+def ev_05_brush_teeth(rng: np.random.Generator) -> np.ndarray:
+    """Escovar os dentes — movimentos rítmicos de vaivém suaves e espumosos."""
+    dur = 6.0
+    n = int(dur * SR)
+    t = np.arange(n, dtype=np.float64) / SR
+
+    # Ritmo de escovagem (~3.2 movimentos por segundo)
+    rate = 3.25
+    env = np.abs(np.sin(2.0 * np.pi * rate * t * 0.5)) ** 0.9
+    # Pequena pausa a mudar de lado a meio
+    env *= 1.0 - 0.85 * np.exp(-((t - 3.0) / 0.22) ** 2)
+    env *= np.clip(t / 0.2, 0.0, 1.0) * np.clip((dur - t) / 0.3, 0.0, 1.0)
+
+    fc = 1650.0 + 750.0 * np.sin(2.0 * np.pi * rate * t)
+    bristles = biquad_bandpass_timevar(noise(n, rng), fc, q=2.4)
+    foam = fft_bandpass(noise(n, rng), 3200, 8800) * 0.35
+    out = (bristles * 1.15 + foam) * env
+    return apply_reverb(out, decay=0.28, mix=0.2)
+
+
+def ev_06_zipper(rng: np.random.Generator) -> np.ndarray:
+    """Fecho éclair (zíper) — cliques rápidos em cadeia a subir e descer."""
+    dur = 5.5
+    out = np.zeros(int(dur * SR), dtype=np.float64)
+
+    def zip_pull(start: float, pull_dur: float, up: bool) -> None:
+        teeth_count = int(pull_dur * 78)
+        for i in range(teeth_count):
+            u = i / max(1, teeth_count - 1)
+            ts = start + u * pull_dur + rng.uniform(-0.001, 0.001)
+            kl = int(0.018 * SR)
+            tk = np.arange(kl, dtype=np.float64) / SR
+            f_base = (1900.0 + 1850.0 * u) if up else (3600.0 - 1650.0 * u)
+            tooth = (
+                np.sin(2.0 * np.pi * f_base * tk) * exp_env(kl, 0.0004, 0.003)
+                + 0.75 * fft_bandpass(noise(kl, rng), 2200, 9800) * exp_env(kl, 0.0004, 0.0028)
+            )
+            add_at(out, tooth, ts, gain=rng.uniform(0.65, 1.0))
+
+    zip_pull(0.35, 0.95, True)
+    zip_pull(1.85, 0.72, False)
+    zip_pull(3.10, 1.10, True)
+    zip_pull(4.45, 0.65, False)
+    return apply_reverb(out, decay=0.2, mix=0.12)
+
+
+def ev_07_keyboard(rng: np.random.Generator) -> np.ndarray:
+    """Escrever num teclado de computador — ritmo irregular + barra de espaço + Enter."""
+    dur = 6.0
+    out = np.zeros(int(dur * SR), dtype=np.float64)
+
+    def key_tap(space: bool = False, enter: bool = False) -> np.ndarray:
+        kl = int(0.075 * SR)
+        tk = np.arange(kl, dtype=np.float64) / SR
+        if space:
+            body_f = rng.uniform(220, 290)
+            hi = fft_bandpass(noise(kl, rng), 750, 3200) * exp_env(kl, 0.0005, 0.009)
+            body = np.sin(2.0 * np.pi * body_f * tk) * exp_env(kl, 0.0006, 0.018) * 1.15
+        elif enter:
+            body_f = rng.uniform(310, 380)
+            hi = fft_bandpass(noise(kl, rng), 1100, 4800) * exp_env(kl, 0.0005, 0.01)
+            body = np.sin(2.0 * np.pi * body_f * tk) * exp_env(kl, 0.0005, 0.016) * 1.0
+        else:
+            body_f = rng.uniform(420, 760)
+            hi = fft_bandpass(noise(kl, rng), 1800, 7600) * exp_env(kl, 0.0004, 0.0055)
+            body = np.sin(2.0 * np.pi * body_f * tk) * exp_env(kl, 0.0005, 0.008) * 0.65
+        # Retorno leve da tecla ao subir
+        rel = fft_bandpass(noise(kl, rng), 1600, 5600) * exp_env(kl, 0.0005, 0.003) * 0.25
+        y = hi + body
+        add_at(y, rel, 0.042, gain=0.8)
+        return y
+
+    ts = 0.25
+    burst_lengths = [6, 4, 8, 5, 7]
+    for b_idx, count in enumerate(burst_lengths):
+        for _ in range(count):
+            if ts > dur - 0.35:
+                break
+            add_at(out, key_tap(), ts, gain=rng.uniform(0.7, 1.05))
+            ts += rng.uniform(0.085, 0.165)
+        if b_idx < len(burst_lengths) - 1 and ts < dur - 0.45:
+            add_at(out, key_tap(space=True), ts + 0.03, gain=1.05)
+            ts += rng.uniform(0.24, 0.42)
+    add_at(out, key_tap(enter=True), min(dur - 0.25, ts + 0.08), gain=1.2)
+    return apply_reverb(out, decay=0.22, mix=0.14)
+
+
+def ev_08_microwave(rng: np.random.Generator) -> np.ndarray:
+    """Micro-ondas a aquecer e a apitar — zumbido 50/100Hz + 3 bips agudos."""
+    dur = 6.5
+    n = int(dur * SR)
+    t = np.arange(n, dtype=np.float64) / SR
+    out = np.zeros(n, dtype=np.float64)
+
+    # Zumbido elétrico + ventoinha (0.15s - 3.65s)
+    h_env = np.clip((t - 0.15) / 0.12, 0.0, 1.0) * np.clip((3.68 - t) / 0.1, 0.0, 1.0)
+    hum = (
+        0.55 * np.sin(2.0 * np.pi * 50.0 * t)
+        + 0.75 * np.sin(2.0 * np.pi * 100.0 * t)
+        + 0.30 * np.sin(2.0 * np.pi * 150.0 * t)
+        + 0.18 * np.sin(2.0 * np.pi * 200.0 * t)
+    ) * h_env
+    fan = fft_bandpass(noise(n, rng), 180, 1350) * h_env * 0.42
+    out += hum * 0.52 + fan
+
+    # 3 bips característicos de fim de ciclo
+    for ts in [3.92, 4.62, 5.32]:
+        bl = int(0.42 * SR)
+        tb = np.arange(bl, dtype=np.float64) / SR
+        beep = (np.sin(2.0 * np.pi * 2400.0 * tb) + 0.08 * np.sin(2.0 * np.pi * 4800.0 * tb))
+        b_env = np.clip(tb / 0.008, 0.0, 1.0) * np.clip((0.40 - tb) / 0.015, 0.0, 1.0)
+        add_at(out, beep * b_env * 0.78, ts, gain=1.0)
+
+    return apply_reverb(out, decay=0.28, mix=0.18)
+
+
+def ev_09_toaster_pop(rng: np.random.Generator) -> np.ndarray:
+    """Torradeira a saltar — calor silencioso, mola metálica e disparo."""
+    dur = 5.5
+    n = int(dur * SR)
+    t = np.arange(n, dtype=np.float64) / SR
+    out = np.zeros(n, dtype=np.float64)
+
+    # Leve calor / tique metálico térmico antes de saltar
+    warm = fft_bandpass(noise(n, rng), 180, 820) * np.clip((2.45 - t) / 0.05, 0.0, 1.0) * 0.12
+    out += warm
+    for ts in [0.65, 1.38, 1.95]:
+        tl = int(0.03 * SR)
+        tick = np.sin(2.0 * np.pi * rng.uniform(2200, 3100) * (np.arange(tl) / SR)) * exp_env(tl, 0.0005, 0.004)
+        add_at(out, tick, ts, gain=0.35)
+
+    # Disparo principal da mola metálica (2.48s)
+    pl = int(0.95 * SR)
+    tp = np.arange(pl, dtype=np.float64) / SR
+    clunk = fft_bandpass(noise(pl, rng), 240, 4200) * exp_env(pl, 0.001, 0.025) * 1.1
+    f_spring = 380.0 + 95.0 * np.sin(2.0 * np.pi * 19.0 * tp) * np.exp(-tp / 0.18)
+    spring = np.sin(2.0 * np.pi * np.cumsum(f_spring) / SR) * exp_env(pl, 0.002, 0.14)
+    ping = (
+        np.sin(2.0 * np.pi * 1120.0 * tp) * exp_env(pl, 0.001, 0.22) * 0.65
+        + np.sin(2.0 * np.pi * 1790.0 * tp) * exp_env(pl, 0.001, 0.16) * 0.45
+        + np.sin(2.0 * np.pi * 2640.0 * tp) * exp_env(pl, 0.001, 0.10) * 0.30
+    )
+    add_at(out, clunk + spring * 0.55 + ping * 0.72, 2.48, gain=1.2)
+    # Pequeno ressalto do tabuleiro no topo
+    add_at(out, clunk * 0.45 + ping * 0.22, 2.66, gain=0.6)
+    return apply_reverb(out, decay=0.32, mix=0.2)
+
+
+def ev_10_keys_and_lock(rng: np.random.Generator) -> np.ndarray:
+    """Chaves a tilintar e porta a trancar — jingle metálico + 2 voltas no canhão."""
+    dur = 6.0
+    out = np.zeros(int(dur * SR), dtype=np.float64)
+
+    def key_jingle(length_s: float) -> np.ndarray:
+        t = time_axis(length_s)
+        y = np.zeros_like(t)
+        for _ in range(12):
+            delay = rng.uniform(0.0, max(0.02, length_s - 0.18))
+            f = rng.uniform(2400, 6800)
+            dt = np.maximum(0.0, t - delay)
+            act = (t >= delay).astype(np.float64)
+            y += act * (
+                np.sin(2.0 * np.pi * f * dt) * np.exp(-dt / rng.uniform(0.04, 0.11))
+                + 0.45 * np.sin(2.0 * np.pi * (f * 1.53) * dt) * np.exp(-dt / 0.05)
+            ) * rng.uniform(0.25, 0.75)
+        y += fft_bandpass(noise(len(t), rng), 3200, 11800) * exp_env(len(t), 0.004, length_s * 0.35) * 0.25
+        return y * 0.45
+
+    add_at(out, key_jingle(0.85), 0.22, gain=0.95)
+    add_at(out, key_jingle(0.65), 1.18, gain=0.72)
+
+    # Inserir chave na fechadura
+    ins = int(0.18 * SR)
+    insert = fft_bandpass(noise(ins, rng), 1400, 6800) * exp_env(ins, 0.004, 0.04)
+    add_at(out, insert, 2.05, gain=0.7)
+
+    # Duas voltas sólidas do ferrolho
+    for ts in [2.65, 3.85]:
+        bl = int(0.32 * SR)
+        tb = np.arange(bl, dtype=np.float64) / SR
+        turn = fft_bandpass(noise(bl, rng), 450, 3200) * exp_env(bl, 0.015, 0.07) * 0.65
+        clack = (
+            np.sin(2.0 * np.pi * 240.0 * tb) * exp_env(bl, 0.001, 0.025) * 0.9
+            + np.sin(2.0 * np.pi * 880.0 * tb) * exp_env(bl, 0.001, 0.015) * 0.5
+        )
+        add_at(out, turn, ts, gain=0.8)
+        add_at(out, clack, ts + 0.14, gain=1.15)
+    return apply_reverb(out, decay=0.35, mix=0.22)
+
+
+def ev_11_scissors_paper(rng: np.random.Generator) -> np.ndarray:
+    """Tesoura a cortar papel — 5 golpes de cisalhamento com rasgo fino."""
+    dur = 5.5
+    out = np.zeros(int(dur * SR), dtype=np.float64)
+
+    ts = 0.42
+    for idx in range(5):
+        cdur = rng.uniform(0.32, 0.46)
+        n = int(cdur * SR)
+        t = np.arange(n, dtype=np.float64) / SR
+        # Papel a ser cisalhado + deslizar metálico das lâminas
+        paper = fft_bandpass(noise(n, rng), 2100, 9200) * np.sin(np.pi * t / cdur) ** 0.75
+        fc = 2600.0 + 1800.0 * (t / cdur)
+        steel = biquad_bandpass_timevar(noise(n, rng), fc, q=7.5) * np.sin(np.pi * t / cdur) * 0.7
+        # Fecho metálico no fim do corte
+        sn_l = int(0.055 * SR)
+        tsn = np.arange(sn_l, dtype=np.float64) / SR
+        snip = np.sin(2.0 * np.pi * 4120.0 * tsn) * exp_env(sn_l, 0.0004, 0.012) * 0.4
+        snip += fft_bandpass(noise(sn_l, rng), 2800, 10800) * exp_env(sn_l, 0.0004, 0.008) * 0.6
+        add_at(out, paper * 0.7 + steel, ts, gain=rng.uniform(0.85, 1.05))
+        add_at(out, snip, ts + cdur - 0.03, gain=0.8)
+        ts += cdur + rng.uniform(0.38, 0.56) + (0.08 if idx == 2 else 0.0)
+    return apply_reverb(out, decay=0.22, mix=0.14)
+
+
+def ev_12_chopping_carrot(rng: np.random.Generator) -> np.ndarray:
+    """Cortar cenoura numa tábua de madeira — estalido crocante + batida oca."""
+    dur = 6.0
+    out = np.zeros(int(dur * SR), dtype=np.float64)
+
+    ts = 0.35
+    for i in range(11):
+        cl = int(0.18 * SR)
+        tc = np.arange(cl, dtype=np.float64) / SR
+        # Estalido da cenoura crua antes do toque
+        crunch = fft_bandpass(noise(cl, rng), 1300, 6200) * exp_env(cl, 0.004, 0.018) * 0.75
+        # Pancada firme e grave na tábua de madeira
+        f_board = rng.uniform(215, 295)
+        board = (
+            np.sin(2.0 * np.pi * f_board * tc) * exp_env(cl, 0.0005, 0.024)
+            + 0.45 * np.sin(2.0 * np.pi * (f_board * 2.1) * tc) * exp_env(cl, 0.0005, 0.012)
+            + 0.65 * fft_bandpass(noise(cl, rng), 350, 2600) * exp_env(cl, 0.0005, 0.011)
+        )
+        add_at(out, crunch, ts, gain=rng.uniform(0.75, 1.0))
+        add_at(out, board, ts + 0.022, gain=rng.uniform(0.85, 1.15))
+        ts += rng.uniform(0.41, 0.53) if i % 4 != 3 else rng.uniform(0.68, 0.82)
+    return apply_reverb(out, decay=0.25, mix=0.16)
+
+
+def ev_13_pen_click(rng: np.random.Generator) -> np.ndarray:
+    """Clique de caneta esferográfica — duplo estalo plástico com mola."""
+    dur = 5.5
+    out = np.zeros(int(dur * SR), dtype=np.float64)
+
+    def single_click(on: bool) -> np.ndarray:
+        cl = int(0.09 * SR)
+        tc = np.arange(cl, dtype=np.float64) / SR
+        f1 = 2350.0 if on else 1980.0
+        part1 = (
+            fft_bandpass(noise(cl, rng), 1800, 9200) * exp_env(cl, 0.0003, 0.004)
+            + np.sin(2.0 * np.pi * f1 * tc) * exp_env(cl, 0.0003, 0.006) * 0.75
+        )
+        part2 = (
+            fft_bandpass(noise(cl, rng), 2400, 10200) * exp_env(cl, 0.0003, 0.0035)
+            + np.sin(2.0 * np.pi * (f1 * 1.25) * tc) * exp_env(cl, 0.0003, 0.005) * 0.65
+        )
+        y = np.zeros(cl, dtype=np.float64)
+        add_at(y, part1, 0.0, gain=0.95)
+        add_at(y, part2, 0.032 if on else 0.025, gain=1.05)
+        return y
+
+    times = [(0.55, True), (1.05, False), (2.15, True), (2.52, False), (3.62, True), (4.05, False), (4.48, True)]
+    for ts, is_on in times:
+        add_at(out, single_click(is_on), ts, gain=rng.uniform(0.88, 1.05))
+    return apply_reverb(out, decay=0.22, mix=0.14)
+
+
+def ev_14_velcro(rng: np.random.Generator) -> np.ndarray:
+    """Velcro a descolar — rasgão vibrante de centenas de micro-ganchos."""
+    dur = 5.5
+    out = np.zeros(int(dur * SR), dtype=np.float64)
+
+    pulls = [(0.35, 1.05, 0.95), (2.15, 0.75, 0.85), (3.45, 1.35, 1.0)]
+    for start, pdur, amp in pulls:
+        n = int(pdur * SR)
+        t = np.arange(n, dtype=np.float64) / SR
+        base = fft_bandpass(noise(n, rng), 1500, 8800)
+        # Cadeia de micro-snaps irregular muito típica de velcro
+        pulses = np.zeros(n, dtype=np.float64)
+        for _ in range(int(pdur * 145)):
+            i0 = int(rng.uniform(0, max(1, n - 300)))
+            k = int(rng.uniform(55, 190))
+            if i0 + k < n:
+                pulses[i0 : i0 + k] += fft_bandpass(noise(k, rng), 2100, 9600) * exp_env(k, 0.0004, 0.0022)
+        env = np.clip(t / 0.03, 0.0, 1.0) * np.clip((pdur - t) / 0.04, 0.0, 1.0)
+        rate_mod = 0.55 + 0.45 * np.abs(np.sin(2.0 * np.pi * rng.uniform(32, 48) * t))
+        add_at(out, (base * rate_mod * 0.65 + pulses * 1.1) * env, start, gain=amp)
+    return apply_reverb(out, decay=0.2, mix=0.12)
+
+
+def ev_15_nail_clipper(rng: np.random.Generator) -> np.ndarray:
+    """Corta-unhas — estalidos metálicos curtíssimos e agudos."""
+    dur = 5.5
+    out = np.zeros(int(dur * SR), dtype=np.float64)
+
+    for ts in [0.55, 1.48, 2.32, 3.25, 4.18]:
+        cl = int(0.14 * SR)
+        tc = np.arange(cl, dtype=np.float64) / SR
+        snap = (
+            fft_bandpass(noise(cl, rng), 2800, 12500) * exp_env(cl, 0.0003, 0.004) * 1.15
+            + np.sin(2.0 * np.pi * rng.uniform(3400, 3900) * tc) * exp_env(cl, 0.0003, 0.011) * 0.85
+            + np.sin(2.0 * np.pi * rng.uniform(5400, 6200) * tc) * exp_env(cl, 0.0003, 0.007) * 0.55
+        )
+        # Micro-ressalto da alavanca
+        rel = np.sin(2.0 * np.pi * 2850.0 * tc) * exp_env(cl, 0.0004, 0.005) * 0.25
+        add_at(out, snap, ts, gain=rng.uniform(0.88, 1.08))
+        add_at(out, rel, ts + 0.055, gain=0.6)
+    return apply_reverb(out, decay=0.22, mix=0.14)
+
+
+def ev_16_pouring_water(rng: np.random.Generator) -> np.ndarray:
+    """Encher um copo de água — ressonância sobe de grave a agudo."""
+    dur = 6.0
+    n = int(dur * SR)
+    t = np.arange(n, dtype=np.float64) / SR
+
+    # Enchimento contínuo (0.25s - 5.35s)
+    env = np.clip((t - 0.25) / 0.16, 0.0, 1.0) * np.clip((5.35 - t) / 0.22, 0.0, 1.0)
+    u = np.clip((t - 0.25) / 5.1, 0.0, 1.0)
+    # Coluna de ar encurta -> frequência sobe de ~380Hz para ~1680Hz
+    fc_air = 380.0 + 1300.0 * (u ** 1.65)
+    air_tube = biquad_bandpass_timevar(noise(n, rng), fc_air, q=6.5) * 1.45
+    splash = fft_bandpass(noise(n, rng), 1600, 7200) * 0.35
+    out = (air_tube + splash) * env
+
+    # Bolhas líquidas subindo também de tom ao longo do tempo
+    for _ in range(95):
+        pos = rng.uniform(0.32, 5.2)
+        up = (pos - 0.25) / 5.1
+        bl = int(rng.uniform(0.015, 0.036) * SR)
+        tb = np.arange(bl, dtype=np.float64) / SR
+        f0 = (420.0 + 1050.0 * (up ** 1.5)) * rng.uniform(0.85, 1.18)
+        bub = np.sin(2.0 * np.pi * (f0 * (1.0 + 0.9 * tb / max(tb[-1], 1e-4))) * tb)
+        bub *= exp_env(bl, 0.002, rng.uniform(0.006, 0.014))
+        add_at(out, bub, pos, gain=rng.uniform(0.18, 0.42))
+
+    return apply_reverb(out, decay=0.26, mix=0.16)
+
+
+def ev_17_spinning_coin(rng: np.random.Generator) -> np.ndarray:
+    """Moeda a cair e a rodar na mesa — fenómeno disco de Euler."""
+    dur = 6.0
+    out = np.zeros(int(dur * SR), dtype=np.float64)
+
+    def coin_ping(vel: float, f_base: float, decay_s: float = 0.09) -> np.ndarray:
+        t = time_axis(0.28)
+        y = (
+            np.sin(2.0 * np.pi * f_base * t) * np.exp(-t / decay_s)
+            + 0.65 * np.sin(2.0 * np.pi * (f_base * 1.58) * t) * np.exp(-t / (decay_s * 0.7))
+            + 0.4 * np.sin(2.0 * np.pi * (f_base * 2.41) * t) * np.exp(-t / (decay_s * 0.45))
+        )
+        tap = fft_bandpass(noise(len(t), rng), 2400, 9600) * exp_env(len(t), 0.0003, 0.004) * 0.45
+        return (y * 0.55 + tap) * vel
+
+    # Queda inicial e primeiros saltos
+    for ts, vel in [(0.35, 1.0), (0.62, 0.78), (0.81, 0.58), (0.94, 0.42)]:
+        add_at(out, coin_ping(vel, 3920.0 + rng.uniform(-60, 60), 0.14), ts, gain=1.0)
+
+    # Rodar acelerando progressivamente até colapsar (disco de Euler)
+    t_cur = 1.08
+    rate = 6.5  # toques por segundo
+    while t_cur < 5.05:
+        u = (t_cur - 1.08) / (5.05 - 1.08)
+        amp = 0.65 * (1.0 - 0.55 * u)
+        add_at(out, coin_ping(amp, 4080.0 + 380.0 * u, 0.032 * (1.0 - 0.55 * u)), t_cur, gain=0.85)
+        rate = 6.5 + 34.0 * (u ** 2.2)
+        t_cur += 1.0 / rate
+
+    # Paragem final abrupta
+    add_at(out, coin_ping(0.55, 3980.0, 0.05), 5.07, gain=0.9)
+    return apply_reverb(out, decay=0.28, mix=0.18)
+
+
+def ev_18_spray_bottle(rng: np.random.Generator) -> np.ndarray:
+    """Borrifador de limpeza (spray) — gatilho + jato fino de gotículas."""
+    dur = 5.5
+    out = np.zeros(int(dur * SR), dtype=np.float64)
+
+    for ts in [0.55, 2.05, 3.55]:
+        # Clique do gatilho plástico
+        gl = int(0.05 * SR)
+        gatilho = fft_bandpass(noise(gl, rng), 1200, 4800) * exp_env(gl, 0.0005, 0.006) * 0.55
+        add_at(out, gatilho, ts, gain=0.8)
+        # Jato de spray atomizado
+        sl = int(0.32 * SR)
+        t_s = np.arange(sl, dtype=np.float64) / SR
+        spray = fft_bandpass(noise(sl, rng), 2600, 11800)
+        s_env = np.clip(t_s / 0.02, 0.0, 1.0) * np.exp(-np.maximum(0.0, t_s - 0.04) / 0.11)
+        add_at(out, spray * s_env * 1.15, ts + 0.02, gain=1.0)
+        # Retorno suave da mola
+        add_at(out, gatilho * 0.45, ts + 0.34, gain=0.65)
+    return apply_reverb(out, decay=0.24, mix=0.15)
+
+
+def ev_19_light_switch(rng: np.random.Generator) -> np.ndarray:
+    """Interruptor de luz na parede — estalos ocos e firmes."""
+    dur = 5.5
+    out = np.zeros(int(dur * SR), dtype=np.float64)
+
+    def flip(is_on: bool) -> np.ndarray:
+        cl = int(0.11 * SR)
+        tc = np.arange(cl, dtype=np.float64) / SR
+        f_box = 430.0 if is_on else 365.0
+        f_hi = 2850.0 if is_on else 2420.0
+        y = (
+            np.sin(2.0 * np.pi * f_box * tc) * exp_env(cl, 0.0004, 0.011) * 0.9
+            + np.sin(2.0 * np.pi * f_hi * tc) * exp_env(cl, 0.0003, 0.005) * 0.65
+            + fft_bandpass(noise(cl, rng), 1100, 7200) * exp_env(cl, 0.0003, 0.006) * 1.05
+        )
+        return y
+
+    for ts, on in [(0.75, True), (1.95, False), (3.15, True), (4.25, False)]:
+        add_at(out, flip(on), ts, gain=1.1)
+    return apply_reverb(out, decay=0.26, mix=0.18)
+
+
+def ev_20_alarm_clock(rng: np.random.Generator) -> np.ndarray:
+    """Despertador clássico a tocar — martelo rápido entre duas campainhas."""
+    dur = 6.0
+    out = np.zeros(int(dur * SR), dtype=np.float64)
+
+    def ring_burst(start: float, bdur: float) -> None:
+        rate = 24.0  # batidas por segundo
+        count = int(bdur * rate)
+        for i in range(count):
+            ts = start + i / rate
+            bell_f = 2480.0 if i % 2 == 0 else 2740.0
+            bl = int(0.11 * SR)
+            tb = np.arange(bl, dtype=np.float64) / SR
+            hit = (
+                np.sin(2.0 * np.pi * bell_f * tb) * np.exp(-tb / 0.065)
+                + 0.55 * np.sin(2.0 * np.pi * (bell_f * 1.72) * tb) * np.exp(-tb / 0.032)
+                + 0.32 * np.sin(2.0 * np.pi * (bell_f * 2.53) * tb) * np.exp(-tb / 0.020)
+            )
+            clink = fft_bandpass(noise(bl, rng), 3200, 11800) * exp_env(bl, 0.0003, 0.004) * 0.45
+            add_at(out, hit * 0.55 + clink, ts, gain=0.95)
+
+    ring_burst(0.35, 1.55)
+    ring_burst(2.55, 1.55)
+    # Clique firme para desligar o despertador
+    cl = int(0.08 * SR)
+    off_click = fft_bandpass(noise(cl, rng), 900, 4800) * exp_env(cl, 0.0005, 0.008)
+    off_click += np.sin(2.0 * np.pi * 620.0 * (np.arange(cl) / SR)) * exp_env(cl, 0.0005, 0.012) * 0.7
+    add_at(out, off_click, 4.78, gain=1.15)
+    return apply_reverb(out, decay=0.32, mix=0.18)
+
+
 SOUNDS = [
     ("01.mp3", "Guizos de trenó", sfx_01_sleigh_bells),
     ("02.mp3", "Lareira a crepitar", sfx_02_fireplace),
@@ -930,19 +1556,35 @@ SOUNDS = [
     ("20.mp3", "Bola de vidro da árvore a tilintar", sfx_20_glass_ornament),
 ]
 
+EVERYDAY_SOUNDS = [
+    ("01.mp3", "Ligar um isqueiro", ev_01_lighter),
+    ("02.mp3", "Tirar um comprimido de um blister", ev_02_blister_pill),
+    ("03.mp3", "Fazer um café (máquina expresso)", ev_03_espresso_coffee),
+    ("04.mp3", "Abrir uma lata de refrigerante", ev_04_soda_can),
+    ("05.mp3", "Escovar os dentes", ev_05_brush_teeth),
+    ("06.mp3", "Fecho éclair (zíper)", ev_06_zipper),
+    ("07.mp3", "Escrever num teclado de computador", ev_07_keyboard),
+    ("08.mp3", "Micro-ondas a aquecer e a apitar", ev_08_microwave),
+    ("09.mp3", "Torradeira a saltar", ev_09_toaster_pop),
+    ("10.mp3", "Chaves a tilintar e porta a trancar", ev_10_keys_and_lock),
+    ("11.mp3", "Tesoura a cortar papel", ev_11_scissors_paper),
+    ("12.mp3", "Cortar cenoura numa tábua de madeira", ev_12_chopping_carrot),
+    ("13.mp3", "Clique de caneta esferográfica", ev_13_pen_click),
+    ("14.mp3", "Velcro a descolar", ev_14_velcro),
+    ("15.mp3", "Corta-unhas", ev_15_nail_clipper),
+    ("16.mp3", "Encher um copo de água", ev_16_pouring_water),
+    ("17.mp3", "Moeda a cair e a rodar na mesa", ev_17_spinning_coin),
+    ("18.mp3", "Borrifador de limpeza (spray)", ev_18_spray_bottle),
+    ("19.mp3", "Interruptor de luz na parede", ev_19_light_switch),
+    ("20.mp3", "Despertador clássico a tocar", ev_20_alarm_clock),
+]
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description="Sintetiza os 20 efeitos sonoros natalícios em MP3.")
-    parser.add_argument("--output-dir", type=Path, default=Path("audio"), help="Pasta de destino (por omissão: ./audio)")
-    parser.add_argument("--seed", type=int, default=20261225, help="Semente aleatória para reprodutibilidade")
-    args = parser.parse_args()
 
-    out_dir = args.output_dir
+def generate_batch(label: str, sound_list: list, out_dir: Path, seed: int) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
-    rng = np.random.default_rng(args.seed)
-
-    print(f"A gerar {len(SOUNDS)} efeitos sonoros em {out_dir.resolve()} ...")
-    for filename, title, fn in SOUNDS:
+    rng = np.random.default_rng(seed)
+    print(f"A gerar {len(sound_list)} sons ({label}) em {out_dir.resolve()} ...")
+    for filename, title, fn in sound_list:
         raw = fn(rng)
         clean = finalize_audio(raw, target_dbfs=-1.5)
         mp3_path = out_dir / filename
@@ -950,6 +1592,27 @@ def main() -> int:
         size_kb = mp3_path.stat().st_size / 1024.0
         dur_s = len(clean) / SR
         print(f"  ✓ {filename} ({dur_s:.1f}s, {size_kb:.1f} KB) — {title}")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Sintetiza os efeitos sonoros em MP3 (Natal e/ou Dia a Dia).")
+    parser.add_argument(
+        "--edition",
+        choices=("all", "natal", "dia-a-dia"),
+        default="all",
+        help="Edição a gerar (por omissão: all)",
+    )
+    parser.add_argument("--output-dir", type=Path, default=None, help="Pasta personalizada (apenas para uma edição)")
+    parser.add_argument("--seed", type=int, default=20261225, help="Semente aleatória para reprodutibilidade")
+    args = parser.parse_args()
+
+    if args.edition in ("all", "natal"):
+        natal_dir = args.output_dir if (args.output_dir and args.edition == "natal") else Path("audio")
+        generate_batch("Especial Natal", SOUNDS, natal_dir, args.seed)
+
+    if args.edition in ("all", "dia-a-dia"):
+        ev_dir = args.output_dir if (args.output_dir and args.edition == "dia-a-dia") else Path("audio-dia-a-dia")
+        generate_batch("Sons do Dia a Dia", EVERYDAY_SOUNDS, ev_dir, args.seed + 101)
 
     print("Concluído com sucesso!")
     return 0

@@ -1,13 +1,45 @@
 (() => {
   'use strict';
 
-  const ROUNDS = Array.isArray(window.NATAL_ROUNDS) ? window.NATAL_ROUNDS : [];
-  const EMBEDDED_AUDIO =
-    window.EMBEDDED_AUDIO && typeof window.EMBEDDED_AUDIO === 'object'
-      ? window.EMBEDDED_AUDIO
-      : null;
+  const EDITIONS =
+    window.GAME_EDITIONS && typeof window.GAME_EDITIONS === 'object'
+      ? window.GAME_EDITIONS
+      : {
+          natal: {
+            id: 'natal',
+            name: 'Especial Natal',
+            shortName: 'Especial Natal',
+            subtitle: 'Especial Natal · 20 Sons Misteriosos',
+            description:
+              'Reúna a família junto à lareira, ouça cada som misterioso, desvende até 3 dicas progressivas antes de o temporizador terminar e revele a resposta e a sua história.',
+            summaryBadge: 'Feliz Natal',
+            summaryDesc:
+              'Percorreu todas as 20 rondas sonoras deste Especial de Natal. Clique em qualquer ronda abaixo para rever a explicação ou voltar a ouvir o som.',
+            audioDir: './audio',
+            theme: 'natal',
+            showSnow: true,
+            rounds: Array.isArray(window.NATAL_ROUNDS) ? window.NATAL_ROUNDS : []
+          }
+        };
 
-  const TOTAL_ROUNDS = ROUNDS.length;
+  const EMBEDDED_AUDIO_BY_EDITION =
+    window.EMBEDDED_AUDIO_BY_EDITION && typeof window.EMBEDDED_AUDIO_BY_EDITION === 'object'
+      ? window.EMBEDDED_AUDIO_BY_EDITION
+      : window.EMBEDDED_AUDIO && typeof window.EMBEDDED_AUDIO === 'object'
+        ? { natal: window.EMBEDDED_AUDIO }
+        : {};
+
+  function resolveInitialEditionId() {
+    try {
+      const param = new URLSearchParams(window.location.search).get('edicao');
+      if (param && EDITIONS[param]) return param;
+    } catch (_) {
+      // Ignorar se URLSearchParams não estiver disponível
+    }
+    if (EDITIONS['dia-a-dia']) return 'dia-a-dia';
+    return Object.keys(EDITIONS)[0];
+  }
+
   const RING_CIRCUMFERENCE = 2 * Math.PI * 52;
   const PROBE_TIMEOUT_MS = 3000;
   const VIZ_BAR_COUNT = 20;
@@ -17,8 +49,9 @@
 
   // Estado central da aplicação
   const state = {
+    editionId: resolveInitialEditionId(),
     view: 'start', // 'start' | 'game' | 'summary'
-    order: ROUNDS.map((_, i) => i), // índices em ROUNDS
+    order: [], // índices em currentRounds()
     currentPos: 0, // posição em `order`
     step: 1, // 1 = ouvir + dicas | 2 = revelar + explicação
 
@@ -27,12 +60,11 @@
     orderMode: 'sequential', // 'sequential' | 'shuffle'
     hintMode: 'manual', // 'manual' | 'auto'
 
-    // Progresso por ronda (chave = round.id)
-    progress: new Map(),
+    // Progresso por edição -> Map(roundId -> progresso)
+    progressByEdition: new Map(),
 
-    // Estado dos áudios por ronda (chave = round.id)
-    // { status: 'checking'|'embedded'|'loaded'|'ready'|'missing', src: string|null, duration: number, objectUrl: string|null, customName: string|null }
-    audioStatus: new Map(),
+    // Estado dos áudios por edição -> Map(roundId -> info)
+    audioStatusByEdition: new Map(),
     probeRunId: 0,
 
     // Temporizador drift-free
@@ -52,7 +84,7 @@
     sfxEnabled: true,
     sfxCtx: null,
 
-    // Neve animada
+    // Neve animada (apenas nas edições com showSnow: true)
     snowEnabled: !reducedMotionQuery.matches,
     snowRafId: null,
     snowFlakes: [],
@@ -60,6 +92,43 @@
     // Anúncio debounce
     announceTimer: null
   };
+
+  function currentEdition() {
+    return EDITIONS[state.editionId] || EDITIONS[Object.keys(EDITIONS)[0]];
+  }
+
+  function currentRounds() {
+    const ed = currentEdition();
+    return ed && Array.isArray(ed.rounds) ? ed.rounds : [];
+  }
+
+  function totalRounds() {
+    return currentRounds().length;
+  }
+
+  function currentAudioDir() {
+    return currentEdition().audioDir || './audio';
+  }
+
+  function currentEmbeddedAudio() {
+    return EMBEDDED_AUDIO_BY_EDITION[state.editionId] || null;
+  }
+
+  function getAudioMap(editionId = state.editionId) {
+    if (!state.audioStatusByEdition.has(editionId)) {
+      state.audioStatusByEdition.set(editionId, new Map());
+    }
+    return state.audioStatusByEdition.get(editionId);
+  }
+
+  function getProgressMap(editionId = state.editionId) {
+    if (!state.progressByEdition.has(editionId)) {
+      state.progressByEdition.set(editionId, new Map());
+    }
+    return state.progressByEdition.get(editionId);
+  }
+
+  state.order = currentRounds().map((_, i) => i);
 
   // Referências DOM
   const el = {
@@ -69,6 +138,7 @@
 
     // Topbar
     btnHome: document.getElementById('btn-home'),
+    brandSub: document.getElementById('brand-sub'),
     btnTopbarProgress: document.getElementById('btn-topbar-progress'),
     topbarRoundText: document.getElementById('topbar-round-text'),
     topbarStepText: document.getElementById('topbar-step-text'),
@@ -88,9 +158,13 @@
     // Vistas
     viewStart: document.getElementById('view-start'),
     startHeading: document.getElementById('start-heading'),
+    heroSubtitle: document.getElementById('hero-subtitle'),
+    heroDesc: document.getElementById('hero-desc'),
     viewGame: document.getElementById('view-game'),
     viewSummary: document.getElementById('view-summary'),
+    summaryBadge: document.getElementById('summary-badge'),
     summaryHeading: document.getElementById('summary-heading'),
+    summaryDesc: document.getElementById('summary-desc'),
 
     // Início
     startAudioDot: document.getElementById('start-audio-dot'),
@@ -172,6 +246,7 @@
 
     // Modais e inputs
     dialogAudio: document.getElementById('dialog-audio'),
+    dialogAudioSubtitle: document.getElementById('dialog-audio-subtitle'),
     audioDialogCounts: document.getElementById('audio-dialog-counts'),
     audioStatusList: document.getElementById('audio-status-list'),
     btnRescanAudio: document.getElementById('btn-rescan-audio'),
@@ -190,19 +265,21 @@
   // =========================================================================
 
   function getRoundProgress(roundId) {
-    if (!state.progress.has(roundId)) {
-      state.progress.set(roundId, {
+    const progMap = getProgressMap();
+    if (!progMap.has(roundId)) {
+      progMap.set(roundId, {
         revealedHints: [false, false, false],
         stepReached: 1,
         outcome: null // 'hit' | 'miss' | null
       });
     }
-    return state.progress.get(roundId);
+    return progMap.get(roundId);
   }
 
   function currentRound() {
+    const rounds = currentRounds();
     const idx = state.order[state.currentPos];
-    return ROUNDS[idx] || ROUNDS[0];
+    return rounds[idx] || rounds[0];
   }
 
   function formatTime(sec) {
@@ -501,11 +578,16 @@
   // Sondagem e Fallback de Áudio (compatível com file://, HTTP e build.py)
   // =========================================================================
 
-  function initAudioStatusMap() {
-    for (const round of ROUNDS) {
-      const embeddedData = EMBEDDED_AUDIO && EMBEDDED_AUDIO[round.id];
+  function initAudioStatusMap(editionId = state.editionId) {
+    const ed = EDITIONS[editionId];
+    if (!ed) return;
+    const map = getAudioMap(editionId);
+    const embedded = EMBEDDED_AUDIO_BY_EDITION[editionId] || null;
+    for (const round of ed.rounds) {
+      if (map.has(round.id)) continue;
+      const embeddedData = embedded && embedded[round.id];
       if (typeof embeddedData === 'string' && embeddedData.startsWith('data:audio/')) {
-        state.audioStatus.set(round.id, {
+        map.set(round.id, {
           status: 'embedded',
           src: embeddedData,
           duration: 0,
@@ -513,9 +595,9 @@
           customName: null
         });
       } else {
-        state.audioStatus.set(round.id, {
+        map.set(round.id, {
           status: 'checking',
-          src: `./audio/${round.file}`,
+          src: `${ed.audioDir}/${round.file}`,
           duration: 0,
           objectUrl: null,
           customName: null
@@ -524,15 +606,17 @@
     }
   }
 
-  function probeSingleFile(round) {
+  function probeSingleFile(round, editionId = state.editionId) {
     return new Promise((resolve) => {
-      const current = state.audioStatus.get(round.id);
+      const map = getAudioMap(editionId);
+      const ed = EDITIONS[editionId] || currentEdition();
+      const current = map.get(round.id);
       if (current && (current.status === 'loaded' || current.status === 'embedded')) {
         resolve({ status: current.status, src: current.src, duration: current.duration });
         return;
       }
 
-      const src = `./audio/${round.file}`;
+      const src = `${ed.audioDir}/${round.file}`;
       const probe = new Audio();
       probe.preload = 'metadata';
       let settled = false;
@@ -565,10 +649,13 @@
   }
 
   async function probeAllAudio(forceResetMissingOnly = false) {
+    const editionId = state.editionId;
+    const rounds = currentRounds();
+    const map = getAudioMap(editionId);
     const runId = ++state.probeRunId;
 
-    for (const round of ROUNDS) {
-      const info = state.audioStatus.get(round.id);
+    for (const round of rounds) {
+      const info = map.get(round.id);
       if (info && info.status !== 'loaded' && info.status !== 'embedded') {
         if (!forceResetMissingOnly || info.status === 'missing') {
           info.status = 'checking';
@@ -578,15 +665,15 @@
     renderAudioSummaryUI();
 
     const batchSize = 5;
-    for (let i = 0; i < ROUNDS.length; i += batchSize) {
-      if (runId !== state.probeRunId) return;
-      const slice = ROUNDS.slice(i, i + batchSize);
-      const results = await Promise.all(slice.map((r) => probeSingleFile(r)));
-      if (runId !== state.probeRunId) return;
+    for (let i = 0; i < rounds.length; i += batchSize) {
+      if (runId !== state.probeRunId || state.editionId !== editionId) return;
+      const slice = rounds.slice(i, i + batchSize);
+      const results = await Promise.all(slice.map((r) => probeSingleFile(r, editionId)));
+      if (runId !== state.probeRunId || state.editionId !== editionId) return;
 
       slice.forEach((round, idx) => {
         const res = results[idx];
-        const info = state.audioStatus.get(round.id);
+        const info = map.get(round.id);
         if (!info || info.status === 'loaded' || info.status === 'embedded') return;
         info.status = res.status;
         info.src = res.src;
@@ -608,7 +695,7 @@
     let loaded = 0;
     let missing = 0;
     let checking = 0;
-    for (const info of state.audioStatus.values()) {
+    for (const info of getAudioMap().values()) {
       if (info.status === 'ready') ready++;
       else if (info.status === 'embedded') embedded++;
       else if (info.status === 'loaded') loaded++;
@@ -619,11 +706,15 @@
   }
 
   function renderAudioSummaryUI() {
+    const total = totalRounds();
+    const audioDir = currentAudioDir();
+    const rounds = currentRounds();
+    const map = getAudioMap();
     const counts = getAudioCounts();
     const overallState =
       counts.checking > 0
         ? 'partial'
-        : counts.available === TOTAL_ROUNDS
+        : counts.available === total
           ? 'ok'
           : counts.available > 0
             ? 'partial'
@@ -632,41 +723,41 @@
     // Topbar
     el.topbarAudioDot.dataset.state = overallState;
     if (counts.checking > 0) {
-      el.topbarAudioText.textContent = `A sondar… (${counts.available}/${TOTAL_ROUNDS})`;
+      el.topbarAudioText.textContent = `A sondar… (${counts.available}/${total})`;
     } else {
-      el.topbarAudioText.textContent = `${counts.available}/${TOTAL_ROUNDS} sons`;
+      el.topbarAudioText.textContent = `${counts.available}/${total} sons`;
     }
 
     // Ecrã inicial
     el.startAudioDot.dataset.state = overallState;
-    const pct = TOTAL_ROUNDS ? (counts.available / TOTAL_ROUNDS) * 100 : 0;
+    const pct = total ? (counts.available / total) * 100 : 0;
     el.startAudioMeterFill.style.width = `${pct}%`;
     el.startAudioMeterFill.dataset.state = overallState;
 
     if (counts.checking > 0) {
-      el.startAudioMeta.textContent = `A verificar ./audio/01.mp3 a 20.mp3… (${counts.available} encontrados até agora)`;
-    } else if (counts.available === TOTAL_ROUNDS) {
+      el.startAudioMeta.textContent = `A verificar ${audioDir}/01.mp3 a 20.mp3… (${counts.available} encontrados até agora)`;
+    } else if (counts.available === total) {
       const modeDesc =
-        counts.embedded === TOTAL_ROUNDS
-          ? 'Todos os 20 sons estão embutidos neste ficheiro portátil.'
+        counts.embedded === total
+          ? `Todos os ${total} sons desta edição estão embutidos neste ficheiro portátil.`
           : counts.loaded > 0
-            ? `Todos os 20 sons estão prontos (${counts.loaded} carregados manualmente).`
-            : 'Todos os 20 sons foram encontrados em ./audio/.';
+            ? `Todos os ${total} sons estão prontos (${counts.loaded} carregados manualmente).`
+            : `Todos os ${total} sons foram encontrados em ${audioDir}/.`;
       el.startAudioMeta.textContent = modeDesc;
     } else if (counts.available === 0) {
       el.startAudioMeta.textContent =
-        '0 de 20 ficheiros encontrados em ./audio/. Pode jogar na mesma com as 3 dicas ou carregar os MP3s manualmente.';
+        `0 de ${total} ficheiros encontrados em ${audioDir}/. Pode jogar na mesma com as 3 dicas ou carregar os MP3s manualmente.`;
     } else {
-      el.startAudioMeta.textContent = `${counts.available} de 20 sons prontos (${counts.missing} em falta em ./audio/). O jogo faz fallback gracioso nas rondas sem ficheiro.`;
+      el.startAudioMeta.textContent = `${counts.available} de ${total} sons prontos (${counts.missing} em falta em ${audioDir}/). O jogo faz fallback gracioso nas rondas sem ficheiro.`;
     }
 
     // Dialog de áudios
     el.audioDialogCounts.innerHTML = '';
     const chips = [
-      { text: `${counts.available}/${TOTAL_ROUNDS} disponíveis`, cls: counts.available === TOTAL_ROUNDS ? 'is-ok' : 'is-warn' }
+      { text: `${counts.available}/${total} disponíveis`, cls: counts.available === total ? 'is-ok' : 'is-warn' }
     ];
     if (counts.embedded > 0) chips.push({ text: `${counts.embedded} ${counts.embedded === 1 ? 'embutido' : 'embutidos'}`, cls: 'is-ok' });
-    if (counts.ready > 0) chips.push({ text: `${counts.ready} em ./audio/`, cls: 'is-ok' });
+    if (counts.ready > 0) chips.push({ text: `${counts.ready} em ${audioDir}/`, cls: 'is-ok' });
     if (counts.loaded > 0) chips.push({ text: `${counts.loaded} ${counts.loaded === 1 ? 'manual' : 'manuais'}`, cls: 'is-ok' });
     if (counts.missing > 0) chips.push({ text: `${counts.missing} em falta`, cls: 'is-warn' });
     if (counts.checking > 0) chips.push({ text: `${counts.checking} a verificar`, cls: '' });
@@ -679,8 +770,8 @@
     }
 
     el.audioStatusList.innerHTML = '';
-    for (const round of ROUNDS) {
-      const info = state.audioStatus.get(round.id);
+    for (const round of rounds) {
+      const info = map.get(round.id);
       const st = info ? info.status : 'missing';
       const li = document.createElement('li');
       li.className = 'audio-status-item';
@@ -711,7 +802,7 @@
   }
 
   function updateRoundFileBadge(round) {
-    const info = state.audioStatus.get(round.id);
+    const info = getAudioMap().get(round.id);
     const st = info ? info.status : 'missing';
     el.roundFileStatus.dataset.state = st;
     el.roundFileDot.dataset.state = isAvailable(info) ? 'ok' : 'missing';
@@ -720,12 +811,13 @@
   }
 
   function assignLocalFileToRound(roundId, file) {
-    const prev = state.audioStatus.get(roundId);
+    const map = getAudioMap();
+    const prev = map.get(roundId);
     if (prev && prev.objectUrl) {
       URL.revokeObjectURL(prev.objectUrl);
     }
     const url = URL.createObjectURL(file);
-    state.audioStatus.set(roundId, {
+    map.set(roundId, {
       status: 'loaded',
       src: url,
       duration: 0,
@@ -738,13 +830,14 @@
     const files = Array.from(fileList || []);
     if (files.length === 0) return;
 
+    const rounds = currentRounds();
     let matched = 0;
     const unmatched = [];
     for (const file of files) {
       const m = file.name.match(/(?:^|\D)(0?[1-9]|1[0-9]|20)(?:\D|$)/);
       if (m) {
         const id = String(Number(m[1])).padStart(2, '0');
-        if (ROUNDS.some((r) => r.id === id)) {
+        if (rounds.some((r) => r.id === id)) {
           assignLocalFileToRound(id, file);
           matched++;
           continue;
@@ -802,7 +895,7 @@
 
   function loadCurrentRoundAudio(stopFirst = true) {
     const round = currentRound();
-    const info = state.audioStatus.get(round.id);
+    const info = getAudioMap().get(round.id);
     updateRoundFileBadge(round);
 
     if (stopFirst) {
@@ -831,7 +924,7 @@
       el.btnRevealPlay.disabled = true;
       el.btnRevealReplay.disabled = true;
       el.audioMissingPanel.hidden = false;
-      el.missingFilePath.textContent = `./audio/${round.file}`;
+      el.missingFilePath.textContent = `${currentAudioDir()}/${round.file}`;
       el.revealAudioNote.hidden = false;
       el.playerStateText.textContent = 'Som indisponível (fallback ativo)';
       el.playerTime.textContent = '--:-- / --:--';
@@ -866,7 +959,7 @@
 
   function togglePlayPause() {
     const round = currentRound();
-    const info = state.audioStatus.get(round.id);
+    const info = getAudioMap().get(round.id);
     if (!isAvailable(info)) {
       announce(`O ficheiro ${round.file} não está disponível.`);
       return;
@@ -886,7 +979,7 @@
 
   function replayAudio() {
     const round = currentRound();
-    const info = state.audioStatus.get(round.id);
+    const info = getAudioMap().get(round.id);
     if (!isAvailable(info)) return;
     try {
       el.quizAudio.currentTime = 0;
@@ -900,7 +993,7 @@
 
   function markCurrentAudioMissing(reason) {
     const round = currentRound();
-    const info = state.audioStatus.get(round.id);
+    const info = getAudioMap().get(round.id);
     if (info) {
       info.status = 'missing';
       info.duration = 0;
@@ -927,7 +1020,7 @@
       if (el.quizAudio.ended) {
         el.playerStateText.textContent = 'Terminado — clique para repetir';
       } else {
-        const info = state.audioStatus.get(currentRound().id);
+        const info = getAudioMap().get(currentRound().id);
         if (isAvailable(info)) {
           el.playerStateText.textContent = 'Em pausa';
         }
@@ -942,7 +1035,7 @@
 
     el.quizAudio.addEventListener('loadedmetadata', () => {
       const round = currentRound();
-      const info = state.audioStatus.get(round.id);
+      const info = getAudioMap().get(round.id);
       if (info && Number.isFinite(el.quizAudio.duration)) {
         info.duration = el.quizAudio.duration;
       }
@@ -1176,6 +1269,62 @@
   // Navegação entre Vistas e Passos (1 e 2)
   // =========================================================================
 
+  function applyEditionChrome() {
+    const ed = currentEdition();
+    document.documentElement.dataset.theme = ed.theme || 'natal';
+    if (el.brandSub) el.brandSub.textContent = ed.shortName;
+    if (el.heroSubtitle) el.heroSubtitle.textContent = ed.subtitle;
+    if (el.heroDesc) el.heroDesc.textContent = ed.description;
+    if (el.summaryBadge) el.summaryBadge.textContent = ed.summaryBadge;
+    if (el.summaryDesc) el.summaryDesc.textContent = ed.summaryDesc;
+    if (el.dialogAudioSubtitle) {
+      el.dialogAudioSubtitle.textContent = `O jogo funciona em fallback gracioso mesmo se faltar algum ficheiro na pasta ${ed.audioDir}/.`;
+    }
+    if (el.btnRescanAudio) {
+      el.btnRescanAudio.textContent = `Reverificar ${ed.audioDir}/`;
+    }
+    if (el.btnSnowToggle) {
+      el.btnSnowToggle.hidden = !ed.showSnow;
+    }
+    if (ed.showSnow && state.snowEnabled && !reducedMotionQuery.matches) {
+      startSnowLoop();
+    } else {
+      stopSnowLoop();
+    }
+    const radio = document.querySelector(`input[name="game-edition"][value="${ed.id}"]`);
+    if (radio) radio.checked = true;
+  }
+
+  function selectEdition(editionId, announceChange = false) {
+    if (!EDITIONS[editionId]) return;
+    stopAudio();
+    stopTimer();
+    el.quizAudio.dataset.loadedSrc = '';
+    state.editionId = editionId;
+    state.order = currentRounds().map((_, i) => i);
+    state.currentPos = 0;
+    state.step = 1;
+    initAudioStatusMap(editionId);
+    applyEditionChrome();
+    renderAudioSummaryUI();
+    if (state.view === 'start') {
+      document.title = `O Barulho é Este? — ${currentEdition().name}`;
+    } else if (state.view === 'summary') {
+      renderSummary();
+    }
+    const map = getAudioMap(editionId);
+    const needsProbe = currentRounds().some((r) => {
+      const info = map.get(r.id);
+      return info && info.status === 'checking';
+    });
+    if (needsProbe) {
+      probeAllAudio(false);
+    }
+    if (announceChange) {
+      announce(`Edição selecionada: ${currentEdition().name}.`);
+    }
+  }
+
   function showView(viewName) {
     state.view = viewName;
     el.viewStart.hidden = viewName !== 'start';
@@ -1184,16 +1333,17 @@
     el.btnTopbarProgress.hidden = viewName !== 'game';
     window.scrollTo({ top: 0, behavior: 'auto' });
 
+    const ed = currentEdition();
     if (viewName === 'start') {
       stopAudio();
       stopTimer();
-      document.title = 'O Barulho é Este? — Especial Natal';
+      document.title = `O Barulho é Este? — ${ed.name}`;
       el.startHeading.focus({ preventScroll: true });
     } else if (viewName === 'summary') {
       stopAudio();
       stopTimer();
       renderSummary();
-      document.title = 'Resumo Final | O Barulho é Este? — Especial Natal';
+      document.title = `Resumo Final | O Barulho é Este? — ${ed.name}`;
       playSfx('summary');
       el.summaryHeading.focus({ preventScroll: true });
     }
@@ -1209,7 +1359,7 @@
   }
 
   function buildOrder() {
-    const indices = ROUNDS.map((_, i) => i);
+    const indices = currentRounds().map((_, i) => i);
     if (state.orderMode === 'shuffle') {
       for (let i = indices.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
@@ -1222,17 +1372,17 @@
   function startNewGame() {
     readSetupOptions();
     buildOrder();
-    state.progress.clear();
+    getProgressMap().clear();
     state.currentPos = 0;
     state.step = 1;
     showView('game');
     renderRound(true);
-    announce('Jogo iniciado. Ronda 1, passo 1.');
+    announce(`Jogo iniciado (${currentEdition().name}). Ronda 1, passo 1.`);
   }
 
   function goToRoundPos(pos, preferredStep = 1) {
     if (pos < 0) return;
-    if (pos >= TOTAL_ROUNDS) {
+    if (pos >= totalRounds()) {
       showView('summary');
       return;
     }
@@ -1243,26 +1393,27 @@
   }
 
   function renderRound(resetClock = false) {
+    const total = totalRounds();
     const round = currentRound();
     const prog = getRoundProgress(round.id);
     const numDisplay = String(state.currentPos + 1).padStart(2, '0');
 
     // Topbar progress
-    el.topbarRoundText.textContent = `Ronda ${numDisplay} / ${TOTAL_ROUNDS}`;
+    el.topbarRoundText.textContent = `Ronda ${numDisplay} / ${total}`;
     el.topbarStepText.textContent = state.step === 1 ? 'Passo 1' : 'Passo 2';
-    const pct = ((state.currentPos + (state.step === 2 ? 1 : 0.5)) / TOTAL_ROUNDS) * 100;
+    const pct = ((state.currentPos + (state.step === 2 ? 1 : 0.5)) / total) * 100;
     el.topbarProgressFill.style.width = `${pct}%`;
 
     // Cabeçalho da ronda
     el.roundCategory.textContent = round.category;
     el.roundDifficulty.textContent = round.difficulty;
-    el.roundTitle.textContent = `Ronda ${numDisplay} de ${TOTAL_ROUNDS} · Som #${round.id}`;
+    el.roundTitle.textContent = `Ronda ${numDisplay} de ${total} · Som #${round.id}`;
     el.stepIndicator.dataset.step = String(state.step);
     el.stepIndicator.textContent =
       state.step === 1 ? 'Passo 1 · Ouvir e Adivinhar' : 'Passo 2 · Resposta e Explicação';
 
     // Título da página
-    document.title = `Ronda ${numDisplay} | O Barulho é Este? — Especial Natal`;
+    document.title = `Ronda ${numDisplay} | O Barulho é Este? — ${currentEdition().name}`;
 
     // Passos
     el.stepListen.hidden = state.step !== 1;
@@ -1278,7 +1429,7 @@
     // Navegação Passo 1
     el.btnPrevRound.disabled = state.currentPos === 0;
     el.btnSkipRound.textContent =
-      state.currentPos === TOTAL_ROUNDS - 1 ? 'Resumo →' : 'Saltar →';
+      state.currentPos === total - 1 ? 'Resumo →' : 'Saltar →';
 
     // Conteúdo Passo 2
     el.revealBadge.textContent = `Resposta · Som #${round.id} · ${round.category}`;
@@ -1295,7 +1446,7 @@
     el.btnMarkHit.setAttribute('aria-pressed', String(prog.outcome === 'hit'));
     el.btnMarkMiss.setAttribute('aria-pressed', String(prog.outcome === 'miss'));
     el.btnNextRound.textContent =
-      state.currentPos === TOTAL_ROUNDS - 1 ? 'Ver Resumo Final →' : 'Próxima Ronda →';
+      state.currentPos === total - 1 ? 'Ver Resumo Final →' : 'Próxima Ronda →';
 
     if (state.step === 2) {
       el.revealAnswer.focus({ preventScroll: true });
@@ -1331,12 +1482,14 @@
   }
 
   function renderSummary() {
+    const rounds = currentRounds();
+    const total = totalRounds();
     let revealedCount = 0;
     let hitsCount = 0;
     el.summaryList.innerHTML = '';
 
     state.order.forEach((roundIdx, pos) => {
-      const round = ROUNDS[roundIdx];
+      const round = rounds[roundIdx];
       const prog = getRoundProgress(round.id);
       if (prog.stepReached === 2) revealedCount++;
       if (prog.outcome === 'hit') hitsCount++;
@@ -1377,17 +1530,19 @@
     });
 
     const counts = getAudioCounts();
-    el.summaryRevealedCount.textContent = `${revealedCount} / ${TOTAL_ROUNDS}`;
+    el.summaryRevealedCount.textContent = `${revealedCount} / ${total}`;
     el.summaryHitsCount.textContent = String(hitsCount);
-    el.summaryAudioCount.textContent = `${counts.available} / ${TOTAL_ROUNDS}`;
+    el.summaryAudioCount.textContent = `${counts.available} / ${total}`;
   }
 
   function openRoundPicker() {
+    const rounds = currentRounds();
+    const map = getAudioMap();
     el.roundsPickerGrid.innerHTML = '';
     state.order.forEach((roundIdx, pos) => {
-      const round = ROUNDS[roundIdx];
+      const round = rounds[roundIdx];
       const prog = getRoundProgress(round.id);
-      const info = state.audioStatus.get(round.id);
+      const info = map.get(round.id);
 
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -1607,7 +1762,15 @@
     document.addEventListener('fullscreenchange', updateFullscreenUI);
     document.addEventListener('webkitfullscreenchange', updateFullscreenUI);
 
-    // Ecrã inicial
+    // Ecrã inicial — seletor de edição
+    for (const radio of document.querySelectorAll('input[name="game-edition"]')) {
+      radio.addEventListener('change', (e) => {
+        if (e.target.checked) {
+          selectEdition(e.target.value, true);
+        }
+      });
+    }
+
     el.btnOpenAudioDetails.addEventListener('click', () => el.dialogAudio.showModal());
     el.btnUploadMp3sStart.addEventListener('click', () => el.inputMp3Bulk.click());
     el.btnStartGame.addEventListener('click', startNewGame);
@@ -1626,14 +1789,15 @@
     });
     el.btnRetryCurrentAudio.addEventListener('click', async () => {
       const round = currentRound();
-      const info = state.audioStatus.get(round.id);
+      const map = getAudioMap();
+      const info = map.get(round.id);
       if (info && info.status !== 'loaded' && info.status !== 'embedded') {
         info.status = 'checking';
       }
       renderAudioSummaryUI();
       loadCurrentRoundAudio(false);
       const res = await probeSingleFile(round);
-      const updated = state.audioStatus.get(round.id);
+      const updated = map.get(round.id);
       if (updated && updated.status !== 'loaded' && updated.status !== 'embedded') {
         updated.status = res.status;
         updated.duration = res.duration;
@@ -1641,9 +1805,9 @@
       renderAudioSummaryUI();
       loadCurrentRoundAudio(false);
       announce(
-        isAvailable(state.audioStatus.get(round.id))
+        isAvailable(map.get(round.id))
           ? `${round.file} encontrado e pronto.`
-          : `${round.file} continua em falta em ./audio/.`
+          : `${round.file} continua em falta em ${currentAudioDir()}/.`
       );
     });
     el.btnUploadSingleAudio.addEventListener('click', () => el.inputMp3Single.click());
@@ -1683,7 +1847,7 @@
     // Dialog de áudios
     el.btnRescanAudio.addEventListener('click', () => {
       probeAllAudio(false);
-      announce('A reverificar ficheiros em ./audio/.');
+      announce(`A reverificar ficheiros em ${currentAudioDir()}/.`);
     });
     el.btnUploadMp3sDialog.addEventListener('click', () => el.inputMp3Bulk.click());
 
@@ -1715,19 +1879,9 @@
     initSnow();
     updateSfxButton();
     updateFullscreenUI();
-    initAudioStatusMap();
     bindAudioEvents();
     bindEvents();
-    renderAudioSummaryUI();
-
-    // Se ainda houver ficheiros não embutidos, sondar ./audio/
-    const hasToProbe = ROUNDS.some((r) => {
-      const info = state.audioStatus.get(r.id);
-      return info && info.status === 'checking';
-    });
-    if (hasToProbe) {
-      probeAllAudio(false);
-    }
+    selectEdition(state.editionId, false);
   }
 
   if (document.readyState === 'loading') {

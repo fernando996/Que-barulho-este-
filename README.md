@@ -1,15 +1,22 @@
-# O Barulho é Este? — Especial Natal
+# O Barulho é Este? — Sons do Dia a Dia & Especial Natal
 
-Jogo local em HTML/CSS/JS **100% offline** (sem dependências externas de rede, sem CDNs e sem fontes externas) para jogar em família ou com amigos na noite de Natal.
+Jogo local em HTML/CSS/JS **100% offline** (sem dependências externas de rede, sem CDNs e sem fontes externas) com **duas edições completas** (40 sons sintetizados em MP3):
 
-## Como usar
+1. **Sons do Dia a Dia** (`./audio-dia-a-dia/01.mp3` a `20.mp3`) — inclui ligar um isqueiro, tirar um comprimido de um blister, fazer um café expresso, abrir uma lata, teclado, micro-ondas, despertador e muito mais.
+2. **Especial Natal** (`./audio/01.mp3` a `20.mp3`) — guizos de trenó, lareira a crepitar, sinos da Missa do Galo, Noite Feliz e outros sons natalícios.
 
-O repositório já inclui **20 efeitos sonoros natalícios em MP3** (`./audio/01.mp3` a `./audio/20.mp3`, sintetizados offline e livres de direitos de autor) e o ficheiro portátil **`jogo.html`** pronto a abrir!
+## Jogar online (GitHub Pages)
 
-- **Opção rápida (um só ficheiro):** descarregue [`jogo.html`](jogo.html) e abra-o diretamente no navegador — os 20 sons já estão embutidos.
-- **Opção modular:** abra [`index.html`](index.html) na pasta do projeto (lê os ficheiros `01.mp3` a `20.mp3` de `./audio/`, ou sirva com `python3 -m http.server 8000`).
-- **Substituir ou regenerar sons:** pode substituir qualquer MP3 em `./audio/` pelos seus próprios áudios (se faltar algum, o jogo faz fallback gracioso com as 3 dicas progressivas e permite carregar MP3s manualmente), ou regenerar os 20 efeitos sintetizados com [`generate_audio.py`](generate_audio.py) (requer `numpy` e `ffmpeg`).
-  - Veja a lista dos 20 sons em [`audio/README.txt`](audio/README.txt).
+- **Edição Dia a Dia:** https://fernando996.github.io/Que-barulho-este-/?edicao=dia-a-dia
+- **Especial Natal:** https://fernando996.github.io/Que-barulho-este-/?edicao=natal
+- **Ficheiro portátil (40 sons embutidos):** https://fernando996.github.io/Que-barulho-este-/jogo.html
+
+## Como usar localmente
+
+- **Opção rápida (um só ficheiro):** descarregue [`jogo.html`](jogo.html) e abra-o diretamente no navegador — os 40 sons (das duas edições) já estão embutidos.
+- **Opção modular:** abra [`index.html`](index.html) na pasta do projeto (lê os ficheiros de `./audio-dia-a-dia/` e `./audio/`, ou sirva com `python3 -m http.server 8000`).
+- **Substituir ou regenerar sons:** pode substituir qualquer MP3 nas pastas de áudio (se faltar algum, o jogo faz fallback gracioso com as 3 dicas progressivas e permite carregar MP3s manualmente), ou regenerar com [`generate_audio.py`](generate_audio.py) (ex.: `python3 generate_audio.py --edition dia-a-dia`, requer `numpy` e `ffmpeg`).
+  - Listas completas: [`audio-dia-a-dia/README.txt`](audio-dia-a-dia/README.txt) e [`audio/README.txt`](audio/README.txt).
 
 ## Fluxo de cada ronda (2 passos)
 

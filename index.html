@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="pt-PT">
+<html lang="pt-PT" data-theme="dia-a-dia">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>O Barulho é Este? — Especial Natal</title>
+  <title>O Barulho é Este? — Sons do Dia a Dia &amp; Especial Natal</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23d8a33f'/%3E%3Cpath d='M16 5v22M7 11l18 10M25 11 7 21' stroke='%230d1d16' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
-  <meta name="description" content="Jogo local offline de adivinhação de sons natalícios com 20 rondas, 3 dicas progressivas, temporizador, ecrã inteiro e controlos por teclado.">
+  <meta name="description" content="Jogo local offline de adivinhação de sons com duas edições (Sons do Dia a Dia e Especial Natal), 3 dicas progressivas, temporizador, ecrã inteiro e controlos por teclado.">
   <!-- BUILD:CSS -->
   <link rel="stylesheet" href="styles.css">
   <!-- /BUILD:CSS -->
@@ -27,7 +27,7 @@
       </span>
       <span class="brand-text">
         <span class="brand-title">O Barulho é Este?</span>
-        <span class="brand-sub">Especial Natal</span>
+        <span id="brand-sub" class="brand-sub">Dia a Dia</span>
       </span>
     </button>
 
@@ -47,7 +47,7 @@
         <span id="topbar-audio-text">A verificar...</span>
       </button>
 
-      <button type="button" id="btn-snow-toggle" class="icon-btn" title="Pausar ou retomar neve animada">
+      <button type="button" id="btn-snow-toggle" class="icon-btn" hidden title="Pausar ou retomar neve animada">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M12 2v20M2 12h20M4.9 4.9l14.2 14.2M19.1 4.9 4.9 19.1"></path>
         </svg>
@@ -88,11 +88,34 @@
           <path d="m22 2 2.2 7.2L31 12l-6.8 2.8L22 22l-2.2-7.2L13 12l6.8-2.8L22 2Z" fill="currentColor"></path>
         </svg>
         <h1 id="start-heading" tabindex="-1">O Barulho é Este?</h1>
-        <p class="hero-subtitle">Especial Natal · 20 Sons Misteriosos</p>
-        <p class="hero-desc">
-          Reúna a família junto à lareira, ouça cada som misterioso, desvende até 3 dicas progressivas antes de o temporizador terminar e revele a resposta e a sua história.
+        <p id="hero-subtitle" class="hero-subtitle">Edição Dia a Dia · 20 Sons Quotidianos</p>
+        <p id="hero-desc" class="hero-desc">
+          Teste o ouvido com 20 barulhos familiares do quotidiano — do isqueiro ao café da manhã — com 3 dicas progressivas, temporizador e curiosidades.
         </p>
       </div>
+
+      <fieldset class="edition-picker">
+        <legend class="visually-hidden">Escolha a edição do jogo</legend>
+        <div class="edition-grid">
+          <input type="radio" name="game-edition" id="edition-dia-a-dia" value="dia-a-dia" checked>
+          <label for="edition-dia-a-dia" class="edition-card">
+            <span class="edition-card-top">
+              <span class="edition-card-title">Sons do Dia a Dia</span>
+              <span class="edition-card-count">20 sons</span>
+            </span>
+            <span class="edition-card-desc">Isqueiro, blister, café expresso, teclado, micro-ondas, despertador e muito mais.</span>
+          </label>
+
+          <input type="radio" name="game-edition" id="edition-natal" value="natal">
+          <label for="edition-natal" class="edition-card">
+            <span class="edition-card-top">
+              <span class="edition-card-title">Especial Natal</span>
+              <span class="edition-card-count">20 sons</span>
+            </span>
+            <span class="edition-card-desc">Guizos de trenó, lareira a crepitar, sinos da Missa do Galo, Noite Feliz e mais.</span>
+          </label>
+        </div>
+      </fieldset>
 
       <div class="audio-summary-card" aria-labelledby="audio-summary-heading">
         <div class="audio-summary-info">
@@ -100,7 +123,7 @@
             <span id="start-audio-dot" class="status-dot" data-state="missing" aria-hidden="true"></span>
             <h2 id="audio-summary-heading" class="audio-summary-title">Estado dos ficheiros de áudio</h2>
           </div>
-          <p id="start-audio-meta" class="audio-summary-meta">A sondar a pasta ./audio/ (01.mp3 a 20.mp3)...</p>
+          <p id="start-audio-meta" class="audio-summary-meta">A verificar os ficheiros de áudio...</p>
           <div class="audio-meter" aria-hidden="true">
             <div id="start-audio-meter-fill" class="audio-meter-fill" data-state="missing"></div>
           </div>
@@ -386,9 +409,9 @@
     <!-- Vista 3: Resumo Final -->
     <section id="view-summary" class="view" hidden aria-labelledby="summary-heading">
       <div class="summary-hero">
-        <span class="reveal-badge">Feliz Natal</span>
+        <span id="summary-badge" class="reveal-badge">Fim da Edição</span>
         <h2 id="summary-heading" tabindex="-1">Fim do Jogo!</h2>
-        <p class="hero-desc">Percorreu todas as 20 rondas sonoras deste Especial de Natal. Clique em qualquer ronda abaixo para rever a explicação ou voltar a ouvir o som.</p>
+        <p id="summary-desc" class="hero-desc">Percorreu todas as 20 rondas sonoras desta edição. Clique em qualquer ronda abaixo para rever a explicação ou voltar a ouvir o som.</p>
         <div class="summary-stats">
           <div class="stat-box">
             <span id="summary-revealed-count" class="stat-num">0 / 20</span>
@@ -438,7 +461,7 @@
     <div class="dialog-header">
       <div>
         <h1 id="dialog-audio-title">Estado dos Áudios (01.mp3 a 20.mp3)</h1>
-        <p class="dialog-subtitle">O jogo funciona em fallback gracioso mesmo se faltar algum ficheiro na pasta <code>./audio/</code>.</p>
+        <p id="dialog-audio-subtitle" class="dialog-subtitle">O jogo funciona em fallback gracioso mesmo se faltar algum ficheiro na pasta de áudio.</p>
       </div>
       <form method="dialog">
         <button type="submit" class="icon-btn" aria-label="Fechar janela de áudios">✕</button>
@@ -449,7 +472,7 @@
       <div class="dialog-toolbar">
         <div id="audio-dialog-counts" class="audio-counts"></div>
         <div class="audio-summary-actions">
-          <button type="button" id="btn-rescan-audio" class="btn btn-sm">Reverificar ./audio/</button>
+          <button type="button" id="btn-rescan-audio" class="btn btn-sm">Reverificar áudios</button>
           <button type="button" id="btn-upload-mp3s-dialog" class="btn btn-sm btn-primary">Carregar ficheiros MP3…</button>
         </div>
       </div>
@@ -522,7 +545,7 @@
     <div class="dialog-header">
       <div>
         <h1 id="dialog-rounds-title">Escolher Ronda</h1>
-        <p class="dialog-subtitle">Salte diretamente para qualquer um dos 20 sons natalícios.</p>
+        <p class="dialog-subtitle">Salte diretamente para qualquer um dos 20 sons desta edição.</p>
       </div>
       <form method="dialog">
         <button type="submit" class="icon-btn" aria-label="Fechar seletor de rondas">✕</button>

@@ -58,15 +58,41 @@ def replace_single_marker(html: str, marker: str, replacement: str) -> str:
     return new_html
 
 
+def collect_audio(audio_dir: Path) -> tuple[dict[str, str], list[tuple[str, int]], list[str]]:
+    """Lê 01.mp3 a 20.mp3 de uma pasta e devolve Data URIs Base64."""
+    embedded: dict[str, str] = {}
+    found: list[tuple[str, int]] = []
+    missing: list[str] = []
+    for i in range(1, 21):
+        round_id = f"{i:02d}"
+        filename = f"{round_id}.mp3"
+        mp3_path = audio_dir / filename
+        if mp3_path.is_file():
+            raw = mp3_path.read_bytes()
+            if raw:
+                encoded = base64.b64encode(raw).decode("ascii")
+                embedded[round_id] = f"data:audio/mpeg;base64,{encoded}"
+                found.append((filename, len(raw)))
+                continue
+        missing.append(filename)
+    return embedded, found, missing
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Gera um único ficheiro portátil jogo.html com CSS, JS e MP3s embutidos em Base64."
+        description="Gera um único ficheiro portátil jogo.html com CSS, JS e os 40 MP3s (2 edições) embutidos em Base64."
     )
     parser.add_argument(
         "--audio-dir",
         type=Path,
         default=Path("audio"),
-        help="Pasta onde estão os ficheiros 01.mp3 a 20.mp3 (por omissão: ./audio)",
+        help="Pasta dos sons de Especial Natal (por omissão: ./audio)",
+    )
+    parser.add_argument(
+        "--everyday-audio-dir",
+        type=Path,
+        default=Path("audio-dia-a-dia"),
+        help="Pasta dos sons de Sons do Dia a Dia (por omissão: ./audio-dia-a-dia)",
     )
     parser.add_argument(
         "--output",
@@ -77,12 +103,15 @@ def main() -> int:
     parser.add_argument(
         "--strict",
         action="store_true",
-        help="Termina com erro (código 1) se faltar algum dos 20 ficheiros MP3.",
+        help="Termina com erro (código 1) se faltar algum dos 40 ficheiros MP3.",
     )
     args = parser.parse_args()
 
     base_dir = Path(__file__).resolve().parent
-    audio_dir = args.audio_dir if args.audio_dir.is_absolute() else (Path.cwd() / args.audio_dir)
+    natal_audio_dir = args.audio_dir if args.audio_dir.is_absolute() else (Path.cwd() / args.audio_dir)
+    everyday_audio_dir = (
+        args.everyday_audio_dir if args.everyday_audio_dir.is_absolute() else (Path.cwd() / args.everyday_audio_dir)
+    )
     output_path = args.output if args.output.is_absolute() else (Path.cwd() / args.output)
 
     index_path = base_dir / "index.html"
@@ -100,26 +129,24 @@ def main() -> int:
     rounds_js = rounds_path.read_text(encoding="utf-8")
     app_js = app_path.read_text(encoding="utf-8")
 
-    embedded_audio: dict[str, str] = {}
-    found_files: list[tuple[str, int]] = []
-    missing_files: list[str] = []
+    natal_embedded, natal_found, natal_missing = collect_audio(natal_audio_dir)
+    everyday_embedded, everyday_found, everyday_missing = collect_audio(everyday_audio_dir)
 
-    for i in range(1, 21):
-        round_id = f"{i:02d}"
-        filename = f"{round_id}.mp3"
-        mp3_path = audio_dir / filename
-        if mp3_path.is_file():
-            raw = mp3_path.read_bytes()
-            if raw:
-                encoded = base64.b64encode(raw).decode("ascii")
-                embedded_audio[round_id] = f"data:audio/mpeg;base64,{encoded}"
-                found_files.append((filename, len(raw)))
-                continue
-        missing_files.append(filename)
+    embedded_by_edition = {
+        "dia-a-dia": everyday_embedded,
+        "natal": natal_embedded,
+    }
+    total_found = len(natal_found) + len(everyday_found)
+    total_missing = len(natal_missing) + len(everyday_missing)
 
     timestamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    audio_json = json.dumps(embedded_audio, ensure_ascii=False, separators=(",", ":"))
-    embedded_script = f"<script>window.EMBEDDED_AUDIO = {escape_inline_script(audio_json)};</script>"
+    audio_json = json.dumps(embedded_by_edition, ensure_ascii=False, separators=(",", ":"))
+    embedded_script = (
+        "<script>"
+        f"window.EMBEDDED_AUDIO_BY_EDITION = {escape_inline_script(audio_json)};"
+        "window.EMBEDDED_AUDIO = window.EMBEDDED_AUDIO_BY_EDITION.natal || {};"
+        "</script>"
+    )
 
     try:
         html = replace_block(
@@ -142,7 +169,7 @@ def main() -> int:
         print(f"Erro ao processar index.html: {exc}", file=sys.stderr)
         return 1
 
-    output_note = f"<!-- Empacotado por build.py em {timestamp} ({len(found_files)}/20 áudios embutidos) -->\n"
+    output_note = f"<!-- Empacotado por build.py em {timestamp} ({total_found}/40 áudios embutidos) -->\n"
     html = output_note + html
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -150,19 +177,19 @@ def main() -> int:
 
     out_size = output_path.stat().st_size
     print("========================================")
-    print("O Barulho é Este? — Especial Natal")
-    print(f"Pasta de áudio: {audio_dir}")
+    print("O Barulho é Este? — Edições Dia a Dia & Especial Natal")
     print(f"Ficheiro gerado: {output_path} ({human_size(out_size)})")
-    print(f"Áudios embutidos: {len(found_files)}/20")
-    if found_files:
-        print("  Encontrados:")
-        for name, size in found_files:
-            print(f"    ✓ {name} ({human_size(size)})")
-    if missing_files:
-        print(f"  Em falta ({len(missing_files)}): {', '.join(missing_files)}")
+    print(f"Total embutido: {total_found}/40")
+    for label, dpath, found, missing in (
+        ("Sons do Dia a Dia", everyday_audio_dir, everyday_found, everyday_missing),
+        ("Especial Natal", natal_audio_dir, natal_found, natal_missing),
+    ):
+        print(f"  [{label}] {len(found)}/20 em {dpath}")
+        if missing:
+            print(f"    Em falta ({len(missing)}): {', '.join(missing)}")
     print("========================================")
 
-    if args.strict and missing_files:
+    if args.strict and total_missing > 0:
         print("Modo --strict ativo: faltam ficheiros de áudio.", file=sys.stderr)
         return 1
 
